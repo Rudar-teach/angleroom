@@ -94,8 +94,8 @@ export default function UploadDeck({
         onDrop={handleDrop}
         className={`rounded-2xl border p-4 transition grid grid-cols-1 md:grid-cols-[1fr_1.3fr_auto] gap-3 items-end ${
           dragging
-            ? 'border-pink-400 bg-pink-500/10 shadow-[0_0_24px_rgba(236,72,153,0.3)]'
-            : 'border-white/10 bg-slate-950/55'
+            ? 'border-pink-400 bg-pink-500/15 backdrop-blur-md shadow-[0_0_24px_rgba(236,72,153,0.3)]'
+            : 'border-white/14 bg-indigo-950/25 backdrop-blur-md'
         }`}
       >
         <div>

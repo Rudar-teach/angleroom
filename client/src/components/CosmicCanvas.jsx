@@ -13,16 +13,7 @@ class WebGLErrorBoundary extends Component {
   }
   render() {
     if (this.state.hasError) {
-      return (
-        <div
-          aria-hidden="true"
-          className="fixed inset-0 -z-10 pointer-events-none"
-          style={{
-            background:
-              'radial-gradient(circle at 20% 20%, rgba(99,102,241,0.22), transparent 50%), radial-gradient(circle at 80% 80%, rgba(236,72,153,0.18), transparent 50%), #04050c',
-          }}
-        />
-      );
+      return null;
     }
     return this.props.children;
   }
@@ -34,6 +25,9 @@ const STAR_VERT = /* glsl */ `
   uniform vec2 uMouse;
   uniform float uScroll;
   uniform float uMotion;
+  uniform float uSpeed;
+  uniform float uParallax;
+  uniform float uSizeScale;
 
   attribute float aSize;
   attribute float aPhase;
@@ -41,54 +35,76 @@ const STAR_VERT = /* glsl */ `
 
   varying vec3 vColor;
   varying float vTwinkle;
+  varying float vIsHero;
 
   void main() {
     vColor = aColor;
+    vIsHero = step(2.6, aSize);
     vec3 pos = position;
 
-    // Gentle orbital drift & scroll parallax
-    float drift = uTime * 0.045 * uMotion;
-    float angle = drift * (0.2 + fract(aPhase) * 0.35);
+    // Gentle orbital cosmic drift
+    float drift = uTime * uSpeed * uMotion;
+    float angle = drift * (0.35 + fract(aPhase) * 0.45);
     float s = sin(angle);
     float c = cos(angle);
     pos.xz = mat2(c, -s, s, c) * pos.xz;
-    pos.y += sin(uTime * 0.3 * uMotion + aPhase) * 0.28 * uMotion;
+    pos.y += sin(uTime * (0.25 + uSpeed) * uMotion + aPhase) * 0.35 * uMotion;
 
-    // Scroll depth warp
-    pos.z = mod(pos.z + uScroll * 8.0 + 30.0, 60.0) - 30.0;
+    // Continuous scroll depth travel
+    pos.z = mod(pos.z + uScroll * 10.0 + 32.0, 64.0) - 32.0;
 
-    // Subtle cursor parallax
-    pos.x += uMouse.x * (0.6 + pos.z * 0.03) * uMotion;
-    pos.y += uMouse.y * (0.4 + pos.z * 0.03) * uMotion;
+    // Depth-weighted mouse parallax
+    float depthFactor = (34.0 + pos.z) * 0.04;
+    pos.x += uMouse.x * uParallax * depthFactor * uMotion;
+    pos.y += uMouse.y * uParallax * depthFactor * uMotion;
 
     vec4 mvPosition = modelViewMatrix * vec4(pos, 1.0);
     gl_Position = projectionMatrix * mvPosition;
 
-    vTwinkle = 0.55 + 0.45 * sin(uTime * (1.4 + fract(aPhase) * 2.4) * uMotion + aPhase);
-    float dist = max(1.0, -mvPosition.z);
-    gl_PointSize = aSize * uPixelRatio * (46.0 / dist) * (0.75 + 0.35 * vTwinkle);
+    vTwinkle = 0.58 + 0.42 * sin(uTime * (1.2 + fract(aPhase) * 2.8) * uMotion + aPhase);
+    float dist = max(2.5, -mvPosition.z);
+    gl_PointSize = clamp(aSize * uSizeScale * uPixelRatio * (52.0 / dist) * (0.8 + 0.3 * vTwinkle), 1.4, 28.0);
   }
 `;
 
 const STAR_FRAG = /* glsl */ `
   varying vec3 vColor;
   varying float vTwinkle;
+  varying float vIsHero;
 
   void main() {
     vec2 uv = gl_PointCoord - vec2(0.5);
     float d = length(uv);
     if (d > 0.5) discard;
 
-    // Core + subtle cosmic bloom halo
-    float core = smoothstep(0.18, 0.0, d);
-    float halo = exp(-d * 7.2) * 0.85;
-    float alpha = (core + halo) * vTwinkle;
-    vec3 finalCol = mix(vColor, vec3(1.0), core * 0.7);
+    // Bright pinpoint core + soft exponential cosmic bloom
+    float core = smoothstep(0.16, 0.0, d);
+    float halo = exp(-d * 6.2) * 0.72;
+
+    // Subtle 4-point Astra starlight flare on larger foreground stars
+    float crossX = exp(-abs(uv.y) * 26.0) * exp(-abs(uv.x) * 6.5);
+    float crossY = exp(-abs(uv.x) * 26.0) * exp(-abs(uv.y) * 6.5);
+    float flare = (crossX + crossY) * 0.48 * vIsHero;
+
+    float alpha = clamp((core + halo + flare) * vTwinkle, 0.0, 1.0);
+    vec3 finalCol = mix(vColor, vec3(1.0), clamp(core * 0.85 + flare * 0.5, 0.0, 1.0));
     gl_FragColor = vec4(finalCol, alpha);
   }
 `;
 
-function AstraStarfield({ count, pointerRef, scrollRef, reducedMotion }) {
+function StarLayer({
+  count,
+  minRadius,
+  maxRadius,
+  minSize,
+  maxSize,
+  speed,
+  parallax,
+  sizeScale,
+  pointerRef,
+  scrollRef,
+  reducedMotion,
+}) {
   const matRef = useRef();
 
   const { positions, sizes, phases, colors } = useMemo(() => {
@@ -98,22 +114,23 @@ function AstraStarfield({ count, pointerRef, scrollRef, reducedMotion }) {
     const col = new Float32Array(count * 3);
 
     const palette = [
-      new THREE.Color('#f8fafc'), // Starlight white
-      new THREE.Color('#a5b4fc'), // Astra indigo
-      new THREE.Color('#f472b6'), // Nebula rose
-      new THREE.Color('#38bdf8'), // Cosmic cyan
-      new THREE.Color('#c084fc'), // Violet prism
+      new THREE.Color('#ffffff'),
+      new THREE.Color('#dbeafe'),
+      new THREE.Color('#c7d2fe'),
+      new THREE.Color('#f5d0fe'),
+      new THREE.Color('#f9a8d4'),
+      new THREE.Color('#7dd3fc'),
     ];
 
     for (let i = 0; i < count; i++) {
-      const r = 6 + Math.random() * 28;
+      const r = minRadius + Math.random() * (maxRadius - minRadius);
       const theta = Math.random() * Math.PI * 2;
       const phi = Math.acos(2 * Math.random() - 1);
       pos[i * 3] = r * Math.sin(phi) * Math.cos(theta);
-      pos[i * 3 + 1] = r * Math.sin(phi) * Math.sin(theta);
-      pos[i * 3 + 2] = (Math.random() - 0.5) * 58;
+      pos[i * 3 + 1] = r * Math.sin(phi) * Math.sin(theta) * 0.72;
+      pos[i * 3 + 2] = (Math.random() - 0.5) * 62;
 
-      sz[i] = 0.7 + Math.pow(Math.random(), 2.2) * 3.2;
+      sz[i] = minSize + Math.pow(Math.random(), 1.8) * (maxSize - minSize);
       ph[i] = Math.random() * Math.PI * 20;
 
       const c = palette[Math.floor(Math.random() * palette.length)];
@@ -122,7 +139,7 @@ function AstraStarfield({ count, pointerRef, scrollRef, reducedMotion }) {
       col[i * 3 + 2] = c.b;
     }
     return { positions: pos, sizes: sz, phases: ph, colors: col };
-  }, [count]);
+  }, [count, minRadius, maxRadius, minSize, maxSize]);
 
   const uniforms = useMemo(
     () => ({
@@ -131,8 +148,11 @@ function AstraStarfield({ count, pointerRef, scrollRef, reducedMotion }) {
       uMouse: { value: new THREE.Vector2(0, 0) },
       uScroll: { value: 0 },
       uMotion: { value: reducedMotion ? 0 : 1 },
+      uSpeed: { value: speed },
+      uParallax: { value: parallax },
+      uSizeScale: { value: sizeScale },
     }),
-    []
+    [speed, parallax, sizeScale]
   );
 
   useEffect(() => {
@@ -184,7 +204,7 @@ function FloatingCosmicObjects({ pointerRef, reducedMotion }) {
     if (!reducedMotion) {
       groupRef.current.rotation.y = THREE.MathUtils.lerp(
         groupRef.current.rotation.y,
-        pointerRef.current.x * 0.14 + Math.sin(t * 0.15) * 0.06,
+        pointerRef.current.x * 0.14 + Math.sin(t * 0.14) * 0.05,
         0.04
       );
       groupRef.current.rotation.x = THREE.MathUtils.lerp(
@@ -194,52 +214,49 @@ function FloatingCosmicObjects({ pointerRef, reducedMotion }) {
       );
     }
     if (lightRef.current) {
-      lightRef.current.position.x = pointerRef.current.x * 8;
+      lightRef.current.position.x = pointerRef.current.x * 9;
       lightRef.current.position.y = pointerRef.current.y * 6;
     }
   });
 
   return (
     <group ref={groupRef}>
-      <ambientLight intensity={0.4} />
-      <pointLight ref={lightRef} position={[2, 2, 6]} intensity={22} color="#ec4899" distance={24} />
-      <pointLight position={[-8, -5, -4]} intensity={16} color="#6366f1" distance={28} />
-      <pointLight position={[8, 6, -6]} intensity={14} color="#38bdf8" distance={28} />
+      <ambientLight intensity={0.45} />
+      <pointLight ref={lightRef} position={[2, 2, 7]} intensity={24} color="#ec4899" distance={28} />
+      <pointLight position={[-9, -5, -4]} intensity={18} color="#6366f1" distance={30} />
+      <pointLight position={[9, 6, -6]} intensity={16} color="#38bdf8" distance={30} />
 
-      <Float speed={1.2} rotationIntensity={0.6} floatIntensity={0.8}>
-        <mesh position={[-7.2, 3.6, -7]}>
-          <icosahedronGeometry args={[1.15, 0]} />
-          <meshPhysicalMaterial
-            color="#6366f1"
-            emissive="#312e81"
-            emissiveIntensity={0.4}
-            roughness={0.18}
-            metalness={0.7}
-            transmission={0.35}
-            transparent
-            opacity={0.75}
+      <Float speed={1.1} rotationIntensity={0.5} floatIntensity={0.7}>
+        <mesh position={[-8.0, 3.8, -8]}>
+          <icosahedronGeometry args={[1.2, 0]} />
+          <meshStandardMaterial
+            color="#818cf8"
+            emissive="#4f46e5"
+            emissiveIntensity={0.6}
             wireframe
+            transparent
+            opacity={0.42}
           />
         </mesh>
       </Float>
 
-      <Float speed={1.5} rotationIntensity={0.8} floatIntensity={1.0}>
-        <mesh position={[7.4, -3.2, -8]} rotation={[0.6, 0.2, 0.4]}>
-          <torusGeometry args={[1.45, 0.045, 16, 64]} />
-          <meshStandardMaterial color="#f472b6" emissive="#ec4899" emissiveIntensity={1.2} />
+      <Float speed={1.35} rotationIntensity={0.7} floatIntensity={0.9}>
+        <mesh position={[8.2, -3.4, -9]} rotation={[0.6, 0.2, 0.4]}>
+          <torusGeometry args={[1.55, 0.035, 16, 64]} />
+          <meshStandardMaterial color="#f472b6" emissive="#ec4899" emissiveIntensity={1.1} transparent opacity={0.65} />
         </mesh>
       </Float>
 
-      <Float speed={0.9} rotationIntensity={0.5} floatIntensity={0.7}>
-        <mesh position={[6.8, 4.1, -10]}>
-          <octahedronGeometry args={[0.9, 0]} />
+      <Float speed={0.85} rotationIntensity={0.45} floatIntensity={0.65}>
+        <mesh position={[7.4, 4.3, -11]}>
+          <octahedronGeometry args={[0.95, 0]} />
           <meshStandardMaterial
             color="#38bdf8"
             emissive="#0ea5e9"
-            emissiveIntensity={0.85}
+            emissiveIntensity={0.8}
             wireframe
             transparent
-            opacity={0.65}
+            opacity={0.48}
           />
         </mesh>
       </Float>
@@ -247,7 +264,12 @@ function FloatingCosmicObjects({ pointerRef, reducedMotion }) {
   );
 }
 
-export default function CosmicCanvas({ starCount = 2200, dustCount = 420, reducedMotion = false, enable3DFloaters = true }) {
+export default function CosmicCanvas({
+  starCount = 2200,
+  dustCount = 420,
+  reducedMotion = false,
+  enable3DFloaters = true,
+}) {
   const pointerRef = useRef({ x: 0, y: 0 });
   const scrollRef = useRef(0);
 
@@ -268,42 +290,84 @@ export default function CosmicCanvas({ starCount = 2200, dustCount = 420, reduce
     };
   }, []);
 
+  const deepCount = Math.round(starCount * 0.62);
+  const midCount = Math.round(starCount * 0.3);
+  const heroCount = Math.max(60, starCount - deepCount - midCount);
+
   return (
-    <WebGLErrorBoundary>
-      <div className="fixed inset-0 -z-10 pointer-events-none" aria-hidden="true">
-        <div
-          className="absolute inset-0"
-          style={{
-            background:
-              'radial-gradient(ellipse at 18% 15%, rgba(99, 102, 241, 0.22), transparent 48%), radial-gradient(ellipse at 82% 82%, rgba(236, 72, 153, 0.16), transparent 48%), radial-gradient(ellipse at 50% 50%, rgba(14, 165, 233, 0.08), transparent 65%), #04050c',
-          }}
-        />
+    <div
+      className="fixed inset-0 z-0 pointer-events-none overflow-hidden"
+      style={{
+        background:
+          'radial-gradient(ellipse 80% 60% at 15% 12%, rgba(99, 102, 241, 0.26), transparent 60%), radial-gradient(ellipse 75% 55% at 85% 22%, rgba(236, 72, 153, 0.20), transparent 58%), radial-gradient(ellipse 70% 60% at 50% 88%, rgba(56, 189, 248, 0.16), transparent 62%), linear-gradient(180deg, #040510 0%, #07091c 50%, #040510 100%)',
+      }}
+      aria-hidden="true"
+    >
+      <WebGLErrorBoundary>
         <Canvas
           dpr={[1, 1.75]}
-          camera={{ position: [0, 0, 12], fov: 55 }}
+          camera={{ position: [0, 0, 12], fov: 58 }}
           gl={{ antialias: true, alpha: true, powerPreference: 'high-performance' }}
+          style={{ position: 'absolute', inset: 0, width: '100%', height: '100%' }}
         >
-          <AstraStarfield
-            count={starCount}
+          {/* Layer 1: Deep distant pinpoint stars */}
+          <StarLayer
+            count={deepCount}
+            minRadius={16}
+            maxRadius={34}
+            minSize={0.9}
+            maxSize={1.8}
+            speed={0.018}
+            parallax={0.28}
+            sizeScale={1.35}
             pointerRef={pointerRef}
             scrollRef={scrollRef}
             reducedMotion={reducedMotion}
           />
+          {/* Layer 2: Mid-field twinkling stars */}
+          <StarLayer
+            count={midCount}
+            minRadius={9}
+            maxRadius={22}
+            minSize={1.4}
+            maxSize={2.5}
+            speed={0.036}
+            parallax={0.58}
+            sizeScale={1.75}
+            pointerRef={pointerRef}
+            scrollRef={scrollRef}
+            reducedMotion={reducedMotion}
+          />
+          {/* Layer 3: Foreground Astra-inspired glowing flare stars */}
+          <StarLayer
+            count={heroCount}
+            minRadius={4}
+            maxRadius={15}
+            minSize={2.7}
+            maxSize={4.4}
+            speed={0.055}
+            parallax={1.05}
+            sizeScale={2.15}
+            pointerRef={pointerRef}
+            scrollRef={scrollRef}
+            reducedMotion={reducedMotion}
+          />
+
           {!reducedMotion && (
             <Sparkles
               count={dustCount}
-              scale={[24, 14, 18]}
-              size={2.2}
-              speed={0.28}
-              opacity={0.45}
-              color="#c4b5fd"
+              scale={[26, 16, 20]}
+              size={2.6}
+              speed={0.3}
+              opacity={0.55}
+              color="#d8b4fe"
             />
           )}
           {enable3DFloaters && (
             <FloatingCosmicObjects pointerRef={pointerRef} reducedMotion={reducedMotion} />
           )}
         </Canvas>
-      </div>
-    </WebGLErrorBoundary>
+      </WebGLErrorBoundary>
+    </div>
   );
 }

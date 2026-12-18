@@ -25,7 +25,7 @@ export default function LegalModal({ open, tab = 'privacy', reducedMotion, onSel
         </div>
       </div>
 
-      <div className="rounded-xl border border-white/10 bg-slate-950/75 p-4 text-xs sm:text-sm text-slate-200 leading-relaxed space-y-3 max-h-[58vh] overflow-y-auto">
+      <div className="rounded-xl border border-white/12 bg-indigo-950/25 backdrop-blur-md p-4 text-xs sm:text-sm text-slate-200 leading-relaxed space-y-3 max-h-[58vh] overflow-y-auto">
         {tab === 'privacy' && (
           <>
             <p className="text-slate-300"><strong>Effective Date:</strong> 2026-12-18 (Version 2026-12-18)</p>

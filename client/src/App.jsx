@@ -3,6 +3,7 @@ import { io } from 'socket.io-client';
 import { AnimatePresence, motion } from 'framer-motion';
 import { Video, Plus, Link2, Zap, Sparkles, UserCheck, Shield } from 'lucide-react';
 import HeroLanding from './components/HeroLanding';
+import CosmicCanvas from './components/CosmicCanvas';
 import ConsentBanner from './components/ConsentBanner';
 import { SkeletonLoader } from './components/SkeletonLoader';
 import { MagneticButton } from './components/MotionPrimitives';
@@ -10,7 +11,6 @@ import { usePerformanceMode } from './hooks/usePerformanceMode';
 import { apiFetch, getCsrfToken } from './utils/apiClient';
 import { analyzeAudioUrl, computeAzimuth, detectVisualFlash } from './utils/studioEngine';
 
-const CosmicCanvas = lazy(() => import('./components/CosmicCanvas'));
 const UploadDeck = lazy(() => import('./components/UploadDeck'));
 const ReplayStudio = lazy(() => import('./components/ReplayStudio'));
 const ManualAlignModal = lazy(() => import('./components/ManualAlignModal'));
@@ -475,14 +475,12 @@ export default function App() {
 
   return (
     <>
-      <Suspense fallback={null}>
-        <CosmicCanvas
-          starCount={perf.starCount}
-          dustCount={perf.dustCount}
-          reducedMotion={perf.reducedMotion}
-          enable3DFloaters={perf.enable3DFloaters}
-        />
-      </Suspense>
+      <CosmicCanvas
+        starCount={perf.starCount}
+        dustCount={perf.dustCount}
+        reducedMotion={perf.reducedMotion}
+        enable3DFloaters={perf.enable3DFloaters}
+      />
 
       <div className="relative z-10 max-w-7xl mx-auto px-3 sm:px-5 py-4 flex flex-col gap-4 min-h-screen">
         {/* Top Cosmic Glass Navigation Bar */}
@@ -643,8 +641,8 @@ export default function App() {
           </AnimatePresence>
         </main>
 
-        {/* Legal & Compliance Footer */}
-        <footer className="glass-panel rounded-2xl px-4 py-3 flex flex-wrap items-center justify-between gap-2 text-xs text-slate-300">
+        {/* Seamless Cosmic Footer */}
+        <footer className="border-t border-white/10 px-2 py-4 flex flex-wrap items-center justify-between gap-2 text-xs text-slate-200 cosmic-text-shadow">
           <div className="flex items-center gap-2">
             <Shield className="w-3.5 h-3.5 text-emerald-400" aria-hidden="true" />
             <span>AngleRoom · 24h auto-retention · Local filesystem storage · Zero ad trackers</span>

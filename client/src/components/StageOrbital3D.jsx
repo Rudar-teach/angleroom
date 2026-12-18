@@ -183,8 +183,8 @@ export default function StageOrbital3D({
       </div>
 
       {stageView === '3d' ? (
-        <div className="w-full aspect-[4/3] rounded-xl overflow-hidden border border-white/15 bg-[#050712]">
-          <Canvas camera={{ position: [0, 4.6, 5.8], fov: 44 }} dpr={[1, 1.5]}>
+        <div className="w-full aspect-[4/3] rounded-xl overflow-hidden border border-white/15 bg-indigo-950/20 backdrop-blur-sm">
+          <Canvas camera={{ position: [0, 4.6, 5.8], fov: 44 }} dpr={[1, 1.5]} gl={{ alpha: true }}>
             <StageScene3D
               angles={angles}
               activeAngleId={activeAngleId}

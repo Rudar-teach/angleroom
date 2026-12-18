@@ -377,7 +377,7 @@ export default function ReplayStudio({
       {/* Toolbar */}
       <div className="studio-reveal flex flex-wrap items-center justify-between gap-2.5">
         <div className="flex flex-wrap items-center gap-2">
-          <div className="inline-flex items-center gap-2 rounded-full border border-white/10 bg-slate-950/75 px-3 py-1.5 text-xs">
+          <div className="inline-flex items-center gap-2 rounded-full border border-white/15 bg-indigo-950/35 backdrop-blur-md px-3 py-1.5 text-xs">
             <span className="h-2 w-2 rounded-full bg-emerald-400 shadow-[0_0_8px_#34d399]" />
             <span id="status" className="text-slate-100">{statusText}</span>
           </div>
@@ -439,7 +439,7 @@ export default function ReplayStudio({
 
       {/* Candidate Sync Anchors */}
       {anchors.length > 1 && (
-        <div id="anchorBar" className="flex flex-wrap items-center gap-2 rounded-xl border border-white/10 bg-slate-950/70 px-3 py-2">
+        <div id="anchorBar" className="flex flex-wrap items-center gap-2 rounded-xl border border-white/12 bg-indigo-950/30 backdrop-blur-md px-3 py-2">
           <span className="text-xs font-semibold text-slate-400">Sync anchors:</span>
           <div id="anchorPills" className="flex flex-wrap gap-1.5">
             {anchors.map((anc, idx) => (
@@ -534,11 +534,11 @@ export default function ReplayStudio({
             </div>
           </div>
 
-          <div id="playerWrap" className="glass-inset rounded-2xl overflow-hidden border border-white/15 shadow-[0_24px_60px_rgba(0,0,0,0.85)]">
+          <div id="playerWrap" className="glass-inset rounded-2xl overflow-hidden border border-white/15 shadow-[0_24px_60px_rgba(2,4,16,0.55)]">
             <div
               id="videoViewport"
-              className={`relative bg-black ${
-                viewMode === 'split' ? 'grid grid-cols-1 md:grid-cols-2 gap-1 bg-slate-950' : ''
+              className={`relative bg-black/50 ${
+                viewMode === 'split' ? 'grid grid-cols-1 md:grid-cols-2 gap-1 bg-indigo-950/20' : ''
               }`}
             >
               {/* Primary Pane */}
@@ -644,7 +644,7 @@ export default function ReplayStudio({
 
               {/* Grid Mode */}
               {viewMode === 'grid' && (
-                <div id="gridStage" className="grid grid-cols-2 gap-1.5 p-1.5 bg-[#050712]">
+                <div id="gridStage" className="grid grid-cols-2 gap-1.5 p-1.5 bg-indigo-950/25 backdrop-blur-md">
                   {angles.slice(0, 4).map((a, i) => (
                     <button
                       key={a.id}
@@ -679,7 +679,7 @@ export default function ReplayStudio({
             <audio id="masterAudioEl" ref={masterAudioRef} preload="metadata" className="hidden" />
 
             {/* Transport Controls */}
-            <div className="bg-gradient-to-b from-slate-900/95 to-[#060813] border-t border-white/10 px-3.5 py-3 flex flex-col gap-2.5">
+            <div className="bg-indigo-950/30 backdrop-blur-md border-t border-white/12 px-3.5 py-3 flex flex-col gap-2.5">
               <div className="flex flex-wrap sm:flex-nowrap items-center gap-2.5">
                 <MagneticButton
                   id="btnPlayPause"
@@ -898,7 +898,7 @@ export default function ReplayStudio({
               return (
                 <div
                   key={u.id}
-                  className="presence-user flex items-center justify-between gap-2 rounded-xl border border-white/10 bg-slate-950/65 px-3 py-2"
+                  className="presence-user flex items-center justify-between gap-2 rounded-xl border border-white/12 bg-indigo-950/28 backdrop-blur-md px-3 py-2"
                 >
                   <span className="text-slate-100 truncate">
                     {u.name}
@@ -930,7 +930,7 @@ export default function ReplayStudio({
           <div
             id="chatMessages"
             aria-live="polite"
-            className="h-44 overflow-y-auto flex flex-col gap-1.5 mb-2.5 p-2.5 rounded-xl border border-white/10 bg-slate-950/75 text-sm"
+            className="h-44 overflow-y-auto flex flex-col gap-1.5 mb-2.5 p-2.5 rounded-xl border border-white/12 bg-indigo-950/25 backdrop-blur-md text-sm"
           >
             {chat.map((m, idx) => (
               <div key={idx} className="chat-msg leading-snug">

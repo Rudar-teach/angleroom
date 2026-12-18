@@ -38,9 +38,9 @@ export function MagneticButton({
     cosmic:
       'bg-gradient-to-b from-indigo-500 to-violet-600 text-white border-white/25 shadow-[0_4px_0_#312e81,0_10px_24px_rgba(99,102,241,0.38),inset_0_1px_0_rgba(255,255,255,0.35)] hover:shadow-[0_6px_0_#312e81,0_14px_30px_rgba(99,102,241,0.52)]',
     neutral:
-      'bg-gradient-to-b from-slate-700/80 to-slate-900/90 text-slate-100 border-white/15 shadow-[0_4px_0_#090d1a,0_8px_18px_rgba(0,0,0,0.45),inset_0_1px_0_rgba(255,255,255,0.16)] hover:border-pink-400/50 hover:shadow-[0_6px_0_#090d1a,0_12px_24px_rgba(139,92,246,0.28)]',
+      'bg-gradient-to-b from-indigo-950/55 to-slate-900/50 backdrop-blur-md text-slate-100 border-white/15 shadow-[0_4px_0_rgba(8,10,28,0.75),0_8px_18px_rgba(0,0,0,0.32),inset_0_1px_0_rgba(255,255,255,0.18)] hover:border-pink-400/55 hover:shadow-[0_6px_0_rgba(8,10,28,0.75),0_12px_24px_rgba(139,92,246,0.3)]',
     ghost:
-      'bg-white/5 text-slate-200 border-white/10 shadow-[0_3px_0_#070a14,inset_0_1px_0_rgba(255,255,255,0.1)] hover:bg-white/10 hover:border-white/25',
+      'bg-white/8 backdrop-blur-md text-slate-100 border-white/14 shadow-[0_3px_0_rgba(8,10,28,0.6),inset_0_1px_0_rgba(255,255,255,0.14)] hover:bg-white/14 hover:border-white/30',
   };
 
   const activeRing = active
@@ -115,10 +115,10 @@ export function TiltCard({
       whileTap={asButton && !reducedMotion ? { scale: 0.98 } : undefined}
       transition={{ type: 'spring', stiffness: 280, damping: 22 }}
       style={{ transformStyle: 'preserve-3d', transformPerspective: 800 }}
-      className={`relative overflow-hidden rounded-xl border transition-colors ${
+      className={`relative overflow-hidden rounded-xl border backdrop-blur-md transition-colors ${
         active
-          ? 'active border-pink-400/80 bg-gradient-to-br from-pink-500/20 via-indigo-500/15 to-slate-900/90 shadow-[0_0_24px_rgba(236,72,153,0.3)]'
-          : 'border-white/10 bg-slate-900/75 hover:border-indigo-400/45'
+          ? 'active border-pink-400/80 bg-gradient-to-br from-pink-500/22 via-indigo-500/18 to-slate-950/35 shadow-[0_0_24px_rgba(236,72,153,0.32)]'
+          : 'border-white/14 bg-indigo-950/28 hover:border-indigo-400/55 hover:bg-indigo-950/38'
       } ${className}`}
       {...props}
     >
@@ -159,7 +159,7 @@ export function CosmicModal({ open, onClose, title, maxWidth = 'max-w-3xl', id, 
           animate={{ opacity: 1 }}
           exit={{ opacity: 0 }}
           transition={{ duration: 0.2 }}
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-4 backdrop-blur-md"
+          className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 p-4 backdrop-blur-md"
           onMouseDown={(e) => {
             if (e.target === e.currentTarget) onClose?.();
           }}
