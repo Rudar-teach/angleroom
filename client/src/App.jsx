@@ -486,33 +486,35 @@ export default function App() {
 
       <div className="relative z-10 max-w-7xl mx-auto px-3 sm:px-5 py-4 flex flex-col gap-4 min-h-screen">
         {/* Top Cosmic Glass Navigation Bar */}
-        <header className="glass-panel rounded-2xl px-4 py-3 flex flex-wrap items-center justify-between gap-3">
-          <div className="flex items-center gap-3">
-            <div className="w-9 h-9 rounded-xl bg-gradient-to-br from-fuchsia-500 to-indigo-600 grid place-items-center text-white shadow-[0_4px_0_#4c1d95,0_0_20px_rgba(236,72,153,0.45)]" aria-hidden="true">
-              <Video className="w-5 h-5" />
-            </div>
-            <h1 className="text-lg sm:text-xl font-bold tracking-tight flex items-center gap-2 flex-wrap m-0">
-              <span className="bg-gradient-to-r from-white via-indigo-100 to-pink-200 bg-clip-text text-transparent">
-                AngleRoom
-              </span>
-              <span
-                id="roomBadge"
-                className="font-mono text-xs font-medium text-slate-200 bg-white/5 border border-white/15 px-2.5 py-0.5 rounded-full"
-              >
-                {roomId || '—'}
-              </span>
-              {isHost && (
-                <span
-                  id="hostBadge"
-                  className="text-xs font-semibold px-2.5 py-0.5 rounded-full bg-emerald-500/15 border border-emerald-400/50 text-emerald-200 shadow-[0_0_14px_rgba(16,185,129,0.3)]"
-                >
-                  Host
+        <header className="glass-panel rounded-2xl px-3.5 sm:px-4 py-3 flex flex-col lg:flex-row lg:items-center lg:justify-between gap-3">
+          <div className="flex items-center justify-between gap-3">
+            <div className="flex items-center gap-2.5 sm:gap-3">
+              <div className="w-9 h-9 rounded-xl bg-gradient-to-br from-fuchsia-500 to-indigo-600 grid place-items-center text-white shadow-[0_4px_0_#4c1d95,0_0_20px_rgba(236,72,153,0.45)] shrink-0" aria-hidden="true">
+                <Video className="w-5 h-5" />
+              </div>
+              <h1 className="text-lg sm:text-xl font-bold tracking-tight flex items-center gap-2 flex-wrap m-0">
+                <span className="bg-gradient-to-r from-white via-indigo-100 to-pink-200 bg-clip-text text-transparent">
+                  AngleRoom
                 </span>
-              )}
-            </h1>
+                <span
+                  id="roomBadge"
+                  className="font-mono text-xs font-medium text-slate-200 bg-white/5 border border-white/15 px-2.5 py-0.5 rounded-full"
+                >
+                  {roomId || '—'}
+                </span>
+                {isHost && (
+                  <span
+                    id="hostBadge"
+                    className="text-xs font-semibold px-2.5 py-0.5 rounded-full bg-emerald-500/15 border border-emerald-400/50 text-emerald-200 shadow-[0_0_14px_rgba(16,185,129,0.3)]"
+                  >
+                    Host
+                  </span>
+                )}
+              </h1>
+            </div>
           </div>
 
-          <div id="headerControls" className="flex flex-wrap items-center gap-2 w-full sm:w-auto">
+          <div id="headerControls" className="grid grid-cols-2 sm:flex sm:flex-wrap items-center gap-2 w-full lg:w-auto">
             <input
               type="text"
               id="userNameInput"
@@ -523,10 +525,10 @@ export default function App() {
               }}
               placeholder="Your name"
               aria-label="Your name"
-              className="cosmic-input w-28 sm:w-32"
+              className="cosmic-input w-full sm:w-28 min-h-[44px] sm:min-h-0"
             />
-            <MagneticButton id="btnCreateRoom" variant="primary" reducedMotion={perf.reducedMotion} onClick={handleCreateRoom}>
-              <Plus className="w-4 h-4" aria-hidden="true" />
+            <MagneticButton id="btnCreateRoom" variant="primary" reducedMotion={perf.reducedMotion} onClick={handleCreateRoom} className="w-full sm:w-auto min-h-[44px] sm:min-h-0 !px-3">
+              <Plus className="w-4 h-4 shrink-0" aria-hidden="true" />
               <span>New Room</span>
             </MagneticButton>
             <input
@@ -536,7 +538,7 @@ export default function App() {
               onChange={(e) => setRoomInput(e.target.value)}
               placeholder="Room ID"
               aria-label="Room ID"
-              className="cosmic-input w-28 sm:w-32"
+              className="cosmic-input w-full sm:w-24 min-h-[44px] sm:min-h-0"
             />
             <MagneticButton
               id="btnJoinRoom"
@@ -544,17 +546,18 @@ export default function App() {
               onClick={() => {
                 if (roomInput.trim()) openRoom(roomInput.trim());
               }}
+              className="w-full sm:w-auto min-h-[44px] sm:min-h-0 !px-3"
             >
               Join
             </MagneticButton>
             {roomId && (
-              <MagneticButton id="btnCopyLink" reducedMotion={perf.reducedMotion} onClick={handleCopyLink}>
-                <Link2 className="w-3.5 h-3.5" aria-hidden="true" />
-                <span>{copied ? 'Copied!' : 'Copy room link'}</span>
+              <MagneticButton id="btnCopyLink" reducedMotion={perf.reducedMotion} onClick={handleCopyLink} className="w-full sm:w-auto min-h-[44px] sm:min-h-0 !px-3">
+                <Link2 className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                <span>{copied ? 'Copied!' : 'Copy link'}</span>
               </MagneticButton>
             )}
-            <MagneticButton id="btnClapSlate" reducedMotion={perf.reducedMotion} onClick={() => setClapOpen(true)}>
-              <Zap className="w-3.5 h-3.5 text-amber-300" aria-hidden="true" />
+            <MagneticButton id="btnClapSlate" reducedMotion={perf.reducedMotion} onClick={() => setClapOpen(true)} className="w-full sm:w-auto min-h-[44px] sm:min-h-0 !px-3">
+              <Zap className="w-3.5 h-3.5 text-amber-300 shrink-0" aria-hidden="true" />
               <span>Clap Slate</span>
             </MagneticButton>
             <MagneticButton
@@ -563,12 +566,13 @@ export default function App() {
               reducedMotion={perf.reducedMotion}
               aria-pressed={perf.reducedMotion}
               onClick={perf.toggleReducedMotion}
+              className="w-full sm:w-auto min-h-[44px] sm:min-h-0 !px-3"
             >
-              <Sparkles className="w-3.5 h-3.5 text-indigo-300" aria-hidden="true" />
+              <Sparkles className="w-3.5 h-3.5 text-indigo-300 shrink-0" aria-hidden="true" />
               <span>{perf.reducedMotion ? '3D Motion: Off' : '3D Motion: On'}</span>
             </MagneticButton>
-            <MagneticButton id="btnAccountPrivacy" variant="ghost" reducedMotion={perf.reducedMotion} onClick={() => setAuthOpen(true)}>
-              <UserCheck className="w-3.5 h-3.5 text-emerald-300" aria-hidden="true" />
+            <MagneticButton id="btnAccountPrivacy" variant="ghost" reducedMotion={perf.reducedMotion} onClick={() => setAuthOpen(true)} className="w-full sm:w-auto min-h-[44px] sm:min-h-0 !px-3">
+              <UserCheck className="w-3.5 h-3.5 text-emerald-300 shrink-0" aria-hidden="true" />
               <span>{user ? user.name : 'Account'}</span>
             </MagneticButton>
           </div>

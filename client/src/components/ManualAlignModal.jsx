@@ -131,7 +131,7 @@ export default function ManualAlignModal({
             controls
             onTimeUpdate={redraw}
             onSeeked={redraw}
-            className="w-full rounded-xl bg-black border border-white/10"
+            className="w-full max-h-[26vh] md:max-h-[40vh] object-contain rounded-xl bg-black border border-white/10"
           />
           <canvas
             id="refWaveform"
@@ -140,7 +140,7 @@ export default function ManualAlignModal({
             height={68}
             onClick={(e) => handleCanvasClick(e, 'ref')}
             aria-label="Reference audio waveform"
-            className="w-full h-[68px] rounded-lg border border-white/10 bg-[#060814] cursor-crosshair"
+            className="w-full h-[54px] sm:h-[68px] rounded-lg border border-white/10 bg-[#060814] cursor-crosshair"
           />
           <div className="flex items-center gap-2">
             <MagneticButton id="btnRefPlay" reducedMotion={reducedMotion} onClick={() => togglePlay(refVideoRef.current)} className="!py-1.5 !px-3 !text-xs">
@@ -168,7 +168,7 @@ export default function ManualAlignModal({
             controls
             onTimeUpdate={redraw}
             onSeeked={redraw}
-            className="w-full rounded-xl bg-black border border-white/10"
+            className="w-full max-h-[26vh] md:max-h-[40vh] object-contain rounded-xl bg-black border border-white/10"
           />
           <canvas
             id="tgtWaveform"
@@ -177,7 +177,7 @@ export default function ManualAlignModal({
             height={68}
             onClick={(e) => handleCanvasClick(e, 'tgt')}
             aria-label="Target audio waveform"
-            className="w-full h-[68px] rounded-lg border border-white/10 bg-[#060814] cursor-crosshair"
+            className="w-full h-[54px] sm:h-[68px] rounded-lg border border-white/10 bg-[#060814] cursor-crosshair"
           />
           <div className="flex items-center gap-2">
             <MagneticButton id="btnTgtPlay" reducedMotion={reducedMotion} onClick={() => togglePlay(tgtVideoRef.current)} className="!py-1.5 !px-3 !text-xs">

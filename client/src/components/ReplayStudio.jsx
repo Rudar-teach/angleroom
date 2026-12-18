@@ -386,9 +386,9 @@ export default function ReplayStudio({
           </span>
         </div>
 
-        <div className="flex flex-wrap items-center gap-1.5">
-          <MagneticButton id="btnBackToUpload" reducedMotion={reducedMotion} onClick={onBackToUpload} className="!px-2.5 !py-1.5 !text-xs">
-            <Plus className="w-3.5 h-3.5" />
+        <div className="grid grid-cols-2 sm:flex sm:flex-wrap items-center gap-1.5 w-full sm:w-auto">
+          <MagneticButton id="btnBackToUpload" reducedMotion={reducedMotion} onClick={onBackToUpload} className="min-h-[42px] sm:min-h-0 !px-2.5 !py-1.5 !text-xs">
+            <Plus className="w-3.5 h-3.5 shrink-0" />
             <span>Add angle</span>
           </MagneticButton>
           <MagneticButton
@@ -397,39 +397,39 @@ export default function ReplayStudio({
             disabled={autoAligning}
             reducedMotion={reducedMotion}
             onClick={onAutoAlign}
-            className="!px-3 !py-1.5 !text-xs"
+            className="min-h-[42px] sm:min-h-0 !px-3 !py-1.5 !text-xs"
           >
-            <Activity className="w-3.5 h-3.5" />
-            <span>{autoAligning ? 'Detecting onsets…' : 'Auto-align on audio'}</span>
+            <Activity className="w-3.5 h-3.5 shrink-0" />
+            <span>{autoAligning ? 'Detecting…' : 'Auto-align'}</span>
           </MagneticButton>
           <MagneticButton
             id="btnFlashAlign"
             disabled={flashAligning}
             reducedMotion={reducedMotion}
             onClick={onFlashAlign}
-            className="!px-2.5 !py-1.5 !text-xs"
+            className="min-h-[42px] sm:min-h-0 !px-2.5 !py-1.5 !text-xs"
           >
-            <Zap className="w-3.5 h-3.5 text-amber-300" />
-            <span>{flashAligning ? 'Scanning frames…' : 'Flash align'}</span>
+            <Zap className="w-3.5 h-3.5 text-amber-300 shrink-0" />
+            <span>{flashAligning ? 'Scanning…' : 'Flash align'}</span>
           </MagneticButton>
-          <MagneticButton id="btnManualAlign" reducedMotion={reducedMotion} onClick={onOpenManual} className="!px-2.5 !py-1.5 !text-xs">
-            <Crosshair className="w-3.5 h-3.5" />
-            <span>Manual &amp; Waveform</span>
+          <MagneticButton id="btnManualAlign" reducedMotion={reducedMotion} onClick={onOpenManual} className="min-h-[42px] sm:min-h-0 !px-2.5 !py-1.5 !text-xs">
+            <Crosshair className="w-3.5 h-3.5 shrink-0" />
+            <span>Manual &amp; Wave</span>
           </MagneticButton>
-          <MagneticButton id="btnUndoAlign" disabled={!canUndo} reducedMotion={reducedMotion} onClick={onUndo} className="!px-2.5 !py-1.5 !text-xs">
-            <Undo2 className="w-3.5 h-3.5" />
+          <MagneticButton id="btnUndoAlign" disabled={!canUndo} reducedMotion={reducedMotion} onClick={onUndo} className="min-h-[42px] sm:min-h-0 !px-2.5 !py-1.5 !text-xs">
+            <Undo2 className="w-3.5 h-3.5 shrink-0" />
             <span>Undo</span>
           </MagneticButton>
-          <MagneticButton id="btnRedoAlign" disabled={!canRedo} reducedMotion={reducedMotion} onClick={onRedo} className="!px-2.5 !py-1.5 !text-xs">
-            <Redo2 className="w-3.5 h-3.5" />
+          <MagneticButton id="btnRedoAlign" disabled={!canRedo} reducedMotion={reducedMotion} onClick={onRedo} className="min-h-[42px] sm:min-h-0 !px-2.5 !py-1.5 !text-xs">
+            <Redo2 className="w-3.5 h-3.5 shrink-0" />
             <span>Redo</span>
           </MagneticButton>
           <span
             id="alignChip"
-            className={`rounded-full border px-3 py-1 text-xs font-semibold ${
+            className={`col-span-2 sm:col-span-1 text-center rounded-full border px-3 py-1.5 sm:py-1 text-xs font-semibold ${
               alignChip.ok
                 ? 'bg-emerald-500/15 border-emerald-400/50 text-emerald-300 shadow-[0_0_12px_rgba(16,185,129,0.25)]'
-                : 'bg-white/5 border-white/10 text-slate-400'
+                : 'bg-white/5 border-white/10 text-slate-300'
             }`}
           >
             {alignChip.label}
@@ -461,28 +461,28 @@ export default function ReplayStudio({
       <div className="studio-reveal grid grid-cols-1 lg:grid-cols-[1fr_310px] gap-4 items-start">
         {/* Left Player Column */}
         <div className="flex flex-col gap-2.5 min-w-0">
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <div className="flex flex-wrap gap-1.5" role="group" aria-label="Player layout mode">
-              <MagneticButton id="btnModeSingle" active={viewMode === 'single'} reducedMotion={reducedMotion} onClick={() => setViewMode('single')} className="!px-2.5 !py-1 !text-xs">
+          <div className="flex flex-col sm:flex-row sm:flex-wrap sm:items-center justify-between gap-2">
+            <div className="grid grid-cols-3 sm:flex gap-1.5 w-full sm:w-auto" role="group" aria-label="Player layout mode">
+              <MagneticButton id="btnModeSingle" active={viewMode === 'single'} reducedMotion={reducedMotion} onClick={() => setViewMode('single')} className="min-h-[40px] sm:min-h-0 !px-2 !py-1 !text-xs">
                 Single
               </MagneticButton>
-              <MagneticButton id="btnModeSplit" active={viewMode === 'split'} reducedMotion={reducedMotion} onClick={() => setViewMode('split')} className="!px-2.5 !py-1 !text-xs">
-                Split Compare
+              <MagneticButton id="btnModeSplit" active={viewMode === 'split'} reducedMotion={reducedMotion} onClick={() => setViewMode('split')} className="min-h-[40px] sm:min-h-0 !px-2 !py-1 !text-xs">
+                Split
               </MagneticButton>
-              <MagneticButton id="btnModeGrid" active={viewMode === 'grid'} reducedMotion={reducedMotion} onClick={() => setViewMode('grid')} className="!px-2.5 !py-1 !text-xs">
-                Multi-View Grid
+              <MagneticButton id="btnModeGrid" active={viewMode === 'grid'} reducedMotion={reducedMotion} onClick={() => setViewMode('grid')} className="min-h-[40px] sm:min-h-0 !px-2 !py-1 !text-xs">
+                Grid
               </MagneticButton>
             </div>
 
             <div className="flex flex-wrap items-center gap-2">
               {viewMode === 'split' && (
-                <div className="inline-flex items-center gap-1.5 text-xs text-slate-400">
+                <div className="inline-flex items-center gap-1.5 text-xs text-slate-300">
                   <label htmlFor="splitAngleSelect">Compare:</label>
                   <select
                     id="splitAngleSelect"
                     value={splitAngleId}
                     onChange={(e) => setSplitAngleId(e.target.value)}
-                    className="cosmic-input !py-1 !px-2 text-xs"
+                    className="cosmic-input !py-1.5 !px-2 text-xs min-h-[38px] sm:min-h-0"
                   >
                     {angles.map((a) => (
                       <option key={a.id} value={a.id}>{a.name}</option>
@@ -491,13 +491,13 @@ export default function ReplayStudio({
                 </div>
               )}
 
-              <div className="inline-flex items-center gap-1.5 text-xs text-slate-400">
+              <div className="inline-flex items-center gap-1.5 text-xs text-slate-300">
                 <label htmlFor="masterAudioSelect">Audio Lock:</label>
                 <select
                   id="masterAudioSelect"
                   value={masterAudioAngleId}
                   onChange={(e) => setMasterAudioAngleId(e.target.value)}
-                  className="cosmic-input !py-1 !px-2 text-xs"
+                  className="cosmic-input !py-1.5 !px-2 text-xs min-h-[38px] sm:min-h-0"
                 >
                   <option value="">Active video</option>
                   {angles.map((a) => (
@@ -584,9 +584,10 @@ export default function ReplayStudio({
                         const next = findAdjacentAngle(angles, activeAngleId, 'left');
                         if (next) onSelectAngle(next.id);
                       }}
-                      className="absolute inset-y-0 left-0 w-[16%] bg-transparent hover:bg-gradient-to-r hover:from-slate-950/70 hover:to-transparent text-transparent hover:text-white text-xs font-bold flex items-center justify-center cursor-pointer transition z-10"
+                      className="absolute inset-y-0 left-0 w-[18%] bg-transparent hover:bg-gradient-to-r hover:from-slate-950/70 hover:to-transparent text-white/55 sm:text-transparent hover:text-white text-xs font-bold flex items-center justify-start pl-2 sm:justify-center sm:pl-0 cursor-pointer transition z-10"
                     >
-                      ◀ Left Cam
+                      <span className="sm:hidden">◀</span>
+                      <span className="hidden sm:inline">◀ Left Cam</span>
                     </button>
                     <button
                       type="button"
@@ -596,9 +597,10 @@ export default function ReplayStudio({
                         const next = findAdjacentAngle(angles, activeAngleId, 'right');
                         if (next) onSelectAngle(next.id);
                       }}
-                      className="absolute inset-y-0 right-0 w-[16%] bg-transparent hover:bg-gradient-to-l hover:from-slate-950/70 hover:to-transparent text-transparent hover:text-white text-xs font-bold flex items-center justify-center cursor-pointer transition z-10"
+                      className="absolute inset-y-0 right-0 w-[18%] bg-transparent hover:bg-gradient-to-l hover:from-slate-950/70 hover:to-transparent text-white/55 sm:text-transparent hover:text-white text-xs font-bold flex items-center justify-end pr-2 sm:justify-center sm:pr-0 cursor-pointer transition z-10"
                     >
-                      Right Cam ▶
+                      <span className="sm:hidden">▶</span>
+                      <span className="hidden sm:inline">Right Cam ▶</span>
                     </button>
                   </>
                 )}
@@ -632,7 +634,7 @@ export default function ReplayStudio({
                     preload="metadata"
                     playsInline
                     onLoadedMetadata={() => syncSecondaryViews(true)}
-                    className="w-full h-full max-h-[65vh] object-contain block bg-black"
+                    className="w-full h-full max-h-[34vh] md:max-h-[65vh] object-contain block bg-black"
                   />
                   <span id="splitPaneLabel" className="absolute bottom-2 left-2 rounded-md border border-white/20 bg-slate-950/80 px-2 py-0.5 text-xs font-semibold text-white">
                     {splitAngle?.name || 'Compare'}
@@ -642,7 +644,7 @@ export default function ReplayStudio({
 
               {/* Grid Mode */}
               {viewMode === 'grid' && (
-                <div id="gridStage" className="grid grid-cols-1 sm:grid-cols-2 gap-1.5 p-1.5 bg-[#050712]">
+                <div id="gridStage" className="grid grid-cols-2 gap-1.5 p-1.5 bg-[#050712]">
                   {angles.slice(0, 4).map((a, i) => (
                     <button
                       key={a.id}
@@ -752,8 +754,8 @@ export default function ReplayStudio({
           </div>
         </div>
 
-        {/* Right Console Column */}
-        <aside id="angleList" className="flex flex-col gap-3">
+        {/* Right Console Column (2-column balanced grid on md tablets, 1-column sidebar on lg+ desktops) */}
+        <aside id="angleList" className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-1 gap-3 items-start">
           {/* Angle Cards */}
           <div className="glass-panel rounded-2xl p-3.5 flex flex-col gap-2.5">
             <div className="flex items-center justify-between gap-2">
@@ -811,7 +813,7 @@ export default function ReplayStudio({
           />
 
           {/* Offset Fine-Tuning */}
-          <div className="glass-panel rounded-2xl p-3.5 flex flex-col gap-2.5">
+          <div className="glass-panel rounded-2xl p-3.5 flex flex-col gap-2.5 md:col-span-2 lg:col-span-1">
             <h3 className="text-sm font-semibold text-slate-200 m-0">Offset fine-tuning</h3>
             <label htmlFor="offsetAngleSelect" className="text-xs font-semibold text-slate-400">
               Angle

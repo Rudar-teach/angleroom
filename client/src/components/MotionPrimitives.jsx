@@ -170,7 +170,7 @@ export function CosmicModal({ open, onClose, title, maxWidth = 'max-w-3xl', id, 
             exit={{ opacity: 0, scale: 0.96, y: 10 }}
             transition={{ type: 'spring', stiffness: 320, damping: 26 }}
             style={{ transformPerspective: 1000 }}
-            className={`glass-panel w-full ${maxWidth} max-h-[92vh] overflow-y-auto rounded-2xl p-5 text-slate-100`}
+            className={`glass-panel w-full ${maxWidth} max-h-[90dvh] overflow-y-auto rounded-2xl p-4 sm:p-5 text-slate-100`}
           >
             {children}
           </motion.div>
