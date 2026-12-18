@@ -1,0 +1,22 @@
+# Dependencies & build outputs
+node_modules/
+client/node_modules/
+dist/
+
+# Environment variables & secrets (keep .env.example)
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+
+# Runtime user data, uploaded videos, & logs
+uploads/
+data/
+*.log
+server.log
+
+# Local tooling / OS files
+.claude/
+.DS_Store
+Thumbs.db

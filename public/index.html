@@ -1,0 +1,324 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>AngleRoom — Multi-Angle 3D Replay Studio</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&family=Space+Grotesk:wght@600;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <div class="studio-backdrop" aria-hidden="true">
+    <div class="backdrop-orb backdrop-orb-1"></div>
+    <div class="backdrop-orb backdrop-orb-2"></div>
+    <div class="backdrop-grid"></div>
+  </div>
+
+  <div class="shell">
+    <header class="bar surface-3d">
+      <div class="brand-group">
+        <div class="brand-mark" aria-hidden="true">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M23 7l-7 5 7 5V7z" />
+            <rect x="1" y="5" width="15" height="14" rx="2" ry="2" />
+          </svg>
+        </div>
+        <h1>
+          AngleRoom
+          <span class="badge" id="roomBadge">—</span>
+          <span class="chip chip-host" id="hostBadge" style="display:none">Host</span>
+        </h1>
+      </div>
+
+      <div class="controls" id="headerControls">
+        <label class="sr-only" for="userNameInput">Your display name</label>
+        <input type="text" id="userNameInput" placeholder="Your name" aria-label="Your name" />
+        <button type="button" class="btn btn-primary btn-3d" id="btnCreateRoom">
+          <svg class="icon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
+          <span>New Room</span>
+        </button>
+        <label class="sr-only" for="roomIdInput">Room ID</label>
+        <input type="text" id="roomIdInput" placeholder="Room ID" aria-label="Room ID" />
+        <button type="button" class="btn btn-3d" id="btnJoinRoom">Join</button>
+        <button type="button" class="btn btn-3d" id="btnCopyLink" style="display:none">
+          <svg class="icon" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/></svg>
+          <span>Copy room link</span>
+        </button>
+        <button type="button" class="btn btn-3d" id="btnClapSlate" title="Generate visual flash + audio chirp sync slate for filming">
+          <svg class="icon" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg>
+          <span>Clap Slate</span>
+        </button>
+        <button type="button" class="btn btn-ghost btn-3d" id="btnMotionToggle" aria-pressed="false" title="Toggle reduced motion">
+          <span>3D Motion: On</span>
+        </button>
+      </div>
+    </header>
+
+    <section class="panel surface-3d panel-animate" id="setupPanel" style="display:none">
+      <div class="panel-head">
+        <div>
+          <h2>Upload camera angles</h2>
+          <p class="hint">Upload one clip per camera angle. All clips should capture a shared sound (a clap, beat, or whistle) or visual flash for auto-alignment, or you can align with the dual-waveform tool.</p>
+        </div>
+      </div>
+
+      <div id="uploadList" aria-live="polite"></div>
+
+      <div class="angle-form" id="angleForm">
+        <div>
+          <label for="angleName">Angle name</label>
+          <input type="text" id="angleName" placeholder="e.g. Front view" />
+        </div>
+        <div>
+          <label for="angleVideo">Video file</label>
+          <input type="file" id="angleVideo" accept="video/*" />
+        </div>
+        <button type="button" class="btn btn-primary btn-3d" id="btnAddAngle">
+          <svg class="icon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
+          <span>Add angle</span>
+        </button>
+      </div>
+
+      <div class="row actions" id="setupActions" style="display:none">
+        <button type="button" class="btn btn-primary btn-3d btn-cta" id="btnDoneUpload">
+          <span>Done — open room</span>
+          <svg class="icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="9 18 15 12 9 6"/></svg>
+        </button>
+      </div>
+    </section>
+
+    <section class="panel surface-3d panel-animate" id="roomPanel" style="display:none">
+      <div class="toolbar">
+        <div class="toolbar-status-group">
+          <div class="status-pill">
+            <span class="pulse-dot" aria-hidden="true"></span>
+            <span class="status" id="status">Waiting for angles…</span>
+          </div>
+          <span class="chip" id="syncHealthBadge" title="Alignment confidence & spread">Sync Health: —</span>
+        </div>
+
+        <div class="align">
+          <button type="button" class="btn btn-3d btn-sm" id="btnBackToUpload">
+            <svg class="icon" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
+            <span>Add angle</span>
+          </button>
+          <button type="button" class="btn btn-primary btn-3d btn-sm" id="btnAutoAlign">
+            <svg class="icon" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12h3l2-6 4 12 3-8 2 4h6"/></svg>
+            <span>Auto-align on audio</span>
+          </button>
+          <button type="button" class="btn btn-3d btn-sm" id="btnFlashAlign" title="Align muted or noisy clips using visual brightness flash peak">
+            <svg class="icon" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg>
+            <span>Flash align</span>
+          </button>
+          <button type="button" class="btn btn-3d btn-sm" id="btnManualAlign">
+            <svg class="icon" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><line x1="12" y1="3" x2="12" y2="7"/><line x1="12" y1="17" x2="12" y2="21"/><line x1="3" y1="12" x2="7" y2="12"/><line x1="17" y1="12" x2="21" y2="12"/></svg>
+            <span>Manual &amp; Waveform</span>
+          </button>
+          <button type="button" class="btn btn-3d btn-sm" id="btnUndoAlign" disabled title="Undo alignment change">Undo</button>
+          <button type="button" class="btn btn-3d btn-sm" id="btnRedoAlign" disabled title="Redo alignment change">Redo</button>
+          <span class="chip" id="alignChip">Not aligned</span>
+        </div>
+      </div>
+
+      <div class="anchor-bar" id="anchorBar" style="display:none">
+        <span class="anchor-label">Sync anchors:</span>
+        <div class="anchor-pills" id="anchorPills"></div>
+      </div>
+
+      <div class="stage">
+        <div class="player-column">
+          <div class="studio-bar">
+            <div class="view-modes" role="group" aria-label="Player layout mode">
+              <button type="button" class="btn btn-3d btn-sm active" id="btnModeSingle" aria-pressed="true">Single</button>
+              <button type="button" class="btn btn-3d btn-sm" id="btnModeSplit" aria-pressed="false">Split Compare</button>
+              <button type="button" class="btn btn-3d btn-sm" id="btnModeGrid" aria-pressed="false">Multi-View Grid</button>
+            </div>
+
+            <div class="studio-bar-right">
+              <div class="inline-select" id="splitSelectWrap" style="display:none">
+                <label for="splitAngleSelect">Compare:</label>
+                <select id="splitAngleSelect" aria-label="Comparison angle"></select>
+              </div>
+              <div class="inline-select">
+                <label for="masterAudioSelect">Audio Lock:</label>
+                <select id="masterAudioSelect" aria-label="Master audio lock">
+                  <option value="">Active video</option>
+                </select>
+              </div>
+              <button type="button" class="btn btn-3d btn-sm" id="btnFollowHostCam" aria-pressed="false" title="Automatically follow host's camera switches">
+                Follow Host Cam: Off
+              </button>
+              <button type="button" class="btn btn-3d btn-sm active" id="btnSpatialClick" aria-pressed="true" title="Tap left/right edges of video to switch adjacent camera">
+                Spatial Tap: On
+              </button>
+            </div>
+          </div>
+
+          <div class="player-wrap surface-3d-deep" id="playerWrap">
+            <div class="video-viewport mode-single" id="videoViewport">
+              <div class="primary-pane">
+                <video id="mainVideo" preload="metadata" playsinline></video>
+                <button type="button" class="spatial-hotspot spatial-hotspot-left" id="spatialLeftHotspot" aria-label="Switch to camera on the left">
+                  <span aria-hidden="true">◀ Left Cam</span>
+                </button>
+                <button type="button" class="spatial-hotspot spatial-hotspot-right" id="spatialRightHotspot" aria-label="Switch to camera on the right">
+                  <span aria-hidden="true">Right Cam ▶</span>
+                </button>
+                <div class="switch-hud" id="switchHud" aria-hidden="true">
+                  <span class="switch-hud-tag">SWITCHING CAMERA</span>
+                  <span class="switch-hud-name" id="switchHudName"></span>
+                </div>
+              </div>
+
+              <div class="split-pane" id="splitPane" style="display:none">
+                <video id="splitVideo" muted preload="metadata" playsinline></video>
+                <span class="pane-badge" id="splitPaneLabel">Compare</span>
+              </div>
+
+              <div class="grid-stage" id="gridStage" style="display:none"></div>
+            </div>
+
+            <audio id="masterAudioEl" preload="metadata" style="display:none"></audio>
+
+            <div class="player-controls">
+              <div class="row transport-row">
+                <button type="button" class="btn btn-3d btn-play" id="btnPlayPause" aria-label="Play or pause">
+                  <svg class="icon-play" width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><polygon points="6 4 20 12 6 20 6 4"/></svg>
+                  <svg class="icon-pause" width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><rect x="6" y="4" width="4" height="16" rx="1"/><rect x="14" y="4" width="4" height="16" rx="1"/></svg>
+                </button>
+                <input type="range" id="seekBar" min="0" max="100" step="0.1" value="0" aria-label="Seek timeline" />
+                <span id="timeDisplay">0:00 / 0:00</span>
+                <select id="playbackRateSelect" aria-label="Playback speed" class="rate-select">
+                  <option value="0.5">0.5x</option>
+                  <option value="1" selected>1.0x</option>
+                  <option value="1.5">1.5x</option>
+                  <option value="2">2.0x</option>
+                </select>
+              </div>
+              <div class="angles carousel-3d" id="angleThumbnails" role="group" aria-label="Quick 3D camera switcher"></div>
+            </div>
+          </div>
+        </div>
+
+        <aside class="angle-list" id="angleList">
+          <div class="deck-card surface-3d">
+            <div class="card-header-row">
+              <h3>Switch angle <span class="hint">(1–9 · Space)</span></h3>
+              <button type="button" class="btn btn-3d btn-sm" id="btnOrderClockwise" title="Sort angles clockwise around stage">Clockwise</button>
+            </div>
+            <div id="angleCards"></div>
+          </div>
+
+          <div class="spatial-panel surface-3d" id="spatialPanel">
+            <div class="card-header-row">
+              <h3>3D Stage &amp; Compass</h3>
+              <span class="hint" id="radarDeltaLabel">Drag pins</span>
+            </div>
+            <div class="stage-floor-perspective">
+              <div class="stage-floorplan" id="stageFloorplan" aria-label="Interactive 2D/3D camera floorplan">
+                <div class="stage-center-ring">STAGE</div>
+                <svg class="frustum-layer" id="frustumLayer" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true"></svg>
+                <div class="stage-pins" id="stagePins"></div>
+              </div>
+            </div>
+            <div class="compass-ring" role="group" aria-label="Compass direction switcher">
+              <button type="button" class="btn btn-3d btn-sm compass-btn" data-azimuth="180">Front</button>
+              <button type="button" class="btn btn-3d btn-sm compass-btn" data-azimuth="270">Left</button>
+              <button type="button" class="btn btn-3d btn-sm compass-btn" data-azimuth="90">Right</button>
+              <button type="button" class="btn btn-3d btn-sm compass-btn" data-azimuth="0">Behind</button>
+            </div>
+          </div>
+
+          <div class="offset-panel surface-3d">
+            <h3>Offset fine-tuning</h3>
+            <label for="offsetAngleSelect">Angle</label>
+            <select id="offsetAngleSelect"></select>
+            <input type="range" id="offsetSlider" min="-2000" max="2000" step="10" value="0" aria-label="Offset in milliseconds" />
+            <div class="row" style="justify-content:space-between">
+              <span id="offsetValue">0 ms</span>
+              <button type="button" class="btn btn-3d btn-sm" id="btnResetOffset">Reset</button>
+            </div>
+          </div>
+        </aside>
+      </div>
+
+      <div class="social-grid">
+        <div class="presence-panel surface-3d">
+          <h3>Who's here</h3>
+          <div id="presenceList"></div>
+        </div>
+        <div class="chat-panel surface-3d">
+          <h3>Room chat</h3>
+          <div id="chatMessages" aria-live="polite"></div>
+          <div class="row">
+            <label class="sr-only" for="chatInput">Chat message</label>
+            <input type="text" id="chatInput" placeholder="Message the room…" aria-label="Message the room" />
+            <button type="button" class="btn btn-primary btn-3d" id="btnSendChat">Send</button>
+          </div>
+        </div>
+      </div>
+
+      <dialog id="manualAlignDialog" class="surface-3d">
+        <form method="dialog">
+          <div class="card-header-row" style="margin-bottom:8px">
+            <h3>Manual &amp; Dual-Waveform Alignment</h3>
+            <div class="row" style="gap:6px">
+              <label for="waveformZoom" class="hint">Zoom:</label>
+              <select id="waveformZoom" aria-label="Waveform zoom level">
+                <option value="1">1x (Full)</option>
+                <option value="4">4x</option>
+                <option value="16">16x (Fine)</option>
+              </select>
+            </div>
+          </div>
+          <p class="hint">Play or click on the audio waveforms to jump to the exact same moment, then press <b>Mark this moment</b> on both clips.</p>
+          <div class="row manual-row">
+            <div class="manual-col">
+              <label>Reference angle: <span id="refAngleName"></span></label>
+              <video id="refVideo" preload="metadata" playsinline controls></video>
+              <canvas id="refWaveform" class="waveform-canvas" width="340" height="64" aria-label="Reference audio waveform"></canvas>
+              <div class="row" style="gap:8px;margin-top:8px">
+                <button type="button" class="btn btn-3d btn-sm" id="btnRefPlay">Play / Pause</button>
+                <button type="button" class="btn btn-primary btn-3d btn-sm" id="btnRefMark">Mark this moment</button>
+              </div>
+              <div id="refMarked" class="marked">Marked: —</div>
+            </div>
+            <div class="manual-col">
+              <label>Target angle: <span id="tgtAngleName"></span></label>
+              <video id="tgtVideo" preload="metadata" playsinline controls></video>
+              <canvas id="tgtWaveform" class="waveform-canvas" width="340" height="64" aria-label="Target audio waveform"></canvas>
+              <div class="row" style="gap:8px;margin-top:8px">
+                <button type="button" class="btn btn-3d btn-sm" id="btnTgtPlay">Play / Pause</button>
+                <button type="button" class="btn btn-primary btn-3d btn-sm" id="btnTgtMark">Mark this moment</button>
+              </div>
+              <div id="tgtMarked" class="marked">Marked: —</div>
+            </div>
+          </div>
+          <div class="row actions" style="justify-content:flex-end">
+            <button type="button" class="btn btn-3d" id="btnCancelAlign">Cancel</button>
+            <button type="button" class="btn btn-primary btn-3d" id="btnApplyAlign" disabled>Apply alignment</button>
+          </div>
+        </form>
+      </dialog>
+    </section>
+
+    <dialog id="clapSlateDialog" class="surface-3d clap-slate-dialog">
+      <div class="clap-slate-inner" id="clapSlateInner">
+        <h3>Audio + Visual Clap Slate</h3>
+        <p class="hint">Hold this screen in view of all phones before recording to emit a bright sync flash and sharp 1 kHz chirp.</p>
+        <div class="slate-count" id="slateCountdown">Ready</div>
+        <div class="row actions" style="justify-content:center;margin-top:12px">
+          <button type="button" class="btn btn-primary btn-3d" id="btnTriggerSlate">Start 3-2-1 Sync Flash</button>
+          <button type="button" class="btn btn-3d" id="btnCloseSlate">Close</button>
+        </div>
+      </div>
+    </dialog>
+  </div>
+
+  <script src="/socket.io/socket.io.js"></script>
+  <script src="studio-features.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>

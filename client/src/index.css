@@ -1,0 +1,146 @@
+@import "tailwindcss";
+
+@layer base {
+  :root {
+    --font-display: 'Space Grotesk', system-ui, -apple-system, sans-serif;
+    --font-sans: 'Inter', system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
+    --font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace;
+  }
+
+  html, body {
+    background-color: #04050c;
+    color: #f8fafc;
+    font-family: var(--font-sans);
+    overflow-x: hidden;
+  }
+
+  h1, h2, h3, .font-display {
+    font-family: var(--font-display);
+  }
+
+  .font-mono {
+    font-family: var(--font-mono);
+  }
+}
+
+/* Futuristic Glassmorphism & Depth */
+.glass-panel {
+  background: linear-gradient(155deg, rgba(17, 22, 42, 0.76), rgba(9, 12, 24, 0.86));
+  backdrop-filter: blur(20px) saturate(140%);
+  -webkit-backdrop-filter: blur(20px) saturate(140%);
+  border: 1px solid rgba(255, 255, 255, 0.11);
+  box-shadow:
+    0 24px 60px -15px rgba(0, 0, 0, 0.75),
+    0 1px 0 rgba(255, 255, 255, 0.14) inset,
+    0 0 40px -20px rgba(139, 92, 246, 0.35);
+}
+
+.glass-inset {
+  background: rgba(6, 9, 19, 0.72);
+  border: 1px solid rgba(255, 255, 255, 0.09);
+  box-shadow: inset 0 2px 10px rgba(0, 0, 0, 0.65);
+}
+
+.cosmic-input {
+  background: rgba(7, 10, 21, 0.82);
+  color: #f8fafc;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  border-radius: 0.75rem;
+  padding: 0.55rem 0.85rem;
+  font-size: 0.875rem;
+  box-shadow: inset 0 2px 8px rgba(0, 0, 0, 0.6);
+  transition: border-color 180ms ease, box-shadow 180ms ease, background 180ms ease;
+}
+
+.cosmic-input:focus {
+  outline: none;
+  border-color: rgba(236, 72, 153, 0.7);
+  background: rgba(11, 15, 31, 0.94);
+  box-shadow:
+    inset 0 2px 8px rgba(0, 0, 0, 0.6),
+    0 0 0 3px rgba(236, 72, 153, 0.22),
+    0 0 18px rgba(139, 92, 246, 0.25);
+}
+
+/* 3D Curved Thumbnail Carousel */
+.carousel-3d {
+  perspective: 800px;
+}
+
+.carousel-3d .angle-thumb-btn {
+  transform: perspective(600px) rotateY(calc(var(--rel, 0) * -9deg));
+  transition: transform 220ms cubic-bezier(0.22, 1, 0.36, 1), border-color 180ms ease, opacity 180ms ease;
+}
+
+.carousel-3d .angle-thumb-btn.active {
+  transform: perspective(600px) translateY(-3px) scale(1.06);
+}
+
+/* Interactive Floorplan */
+.stage-floor-perspective {
+  perspective: 540px;
+}
+
+.stage-floorplan {
+  position: relative;
+  width: 100%;
+  aspect-ratio: 4 / 3;
+  border-radius: 0.9rem;
+  background:
+    radial-gradient(circle at 50% 50%, rgba(99, 102, 241, 0.24), rgba(6, 9, 19, 0.95) 72%),
+    repeating-linear-gradient(0deg, rgba(255, 255, 255, 0.035) 0 1px, transparent 1px 20px),
+    repeating-linear-gradient(90deg, rgba(255, 255, 255, 0.035) 0 1px, transparent 1px 20px);
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  transform: rotateX(15deg);
+  transform-style: preserve-3d;
+  box-shadow: inset 0 0 28px rgba(0, 0, 0, 0.7), 0 12px 24px rgba(0, 0, 0, 0.5);
+  overflow: hidden;
+  touch-action: none;
+}
+
+/* Custom Range Sliders */
+input[type="range"] {
+  accent-color: #ec4899;
+}
+
+/* Scrollbar polish */
+::-webkit-scrollbar {
+  width: 7px;
+  height: 7px;
+}
+::-webkit-scrollbar-track {
+  background: rgba(8, 10, 20, 0.6);
+}
+::-webkit-scrollbar-thumb {
+  background: rgba(148, 163, 184, 0.28);
+  border-radius: 999px;
+}
+::-webkit-scrollbar-thumb:hover {
+  background: rgba(236, 72, 153, 0.55);
+}
+
+/* Reduced motion & low-perf overrides */
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+  .stage-floorplan,
+  .carousel-3d .angle-thumb-btn {
+    transform: none !important;
+  }
+}
+
+html.reduced-motion *,
+html.reduced-motion *::before,
+html.reduced-motion *::after {
+  animation-duration: 0.01ms !important;
+  animation-iteration-count: 1 !important;
+  transition-duration: 0.01ms !important;
+}
+html.reduced-motion .stage-floorplan,
+html.reduced-motion .carousel-3d .angle-thumb-btn {
+  transform: none !important;
+}

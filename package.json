@@ -1,0 +1,25 @@
+{
+  "name": "angleroom",
+  "version": "0.1.0",
+  "description": "Multi-angle video replay — sync clips from different cameras by aligning on shared audio, then switch angles without losing the moment.",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js",
+    "dev": "node server.js",
+    "build": "npm --prefix client run build"
+  },
+  "dependencies": {
+    "compression": "^1.8.2",
+    "cookie-parser": "^1.4.7",
+    "cors": "^2.8.5",
+    "express": "^4.19.2",
+    "express-rate-limit": "^8.7.6",
+    "helmet": "^8.1.0",
+    "multer": "^2.5.0",
+    "socket.io": "^4.7.5",
+    "uuid": "^11.1.1"
+  },
+  "engines": {
+    "node": ">=18"
+  }
+}
