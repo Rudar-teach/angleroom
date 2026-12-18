@@ -42,6 +42,7 @@ export default function App() {
   const [canUndo, setCanUndo] = useState(false);
   const [canRedo, setCanRedo] = useState(false);
   const [uploading, setUploading] = useState(false);
+  const [demoLoading, setDemoLoading] = useState(false);
 
   const [alignChip, setAlignChip] = useState({ label: 'Not aligned', ok: false });
   const [statusText, setStatusText] = useState('Waiting for angles…');
@@ -119,11 +120,17 @@ export default function App() {
       setAngles((prev) => prev.map((a) => (a.id === angleId ? { ...a, x, y, azimuth } : a)));
     });
 
-    s.on('aligned', ({ angleId, offsetMs, confidence, canUndo: u, canRedo: rd }) => {
+    s.on('aligned', ({ angleId, offsetMs, confidence, alignSource, precisionMs, canUndo: u, canRedo: rd }) => {
       setAngles((prev) =>
         prev.map((a) =>
           a.id === angleId
-            ? { ...a, offsetMs, ...(confidence !== undefined ? { confidence } : {}) }
+            ? {
+                ...a,
+                offsetMs,
+                ...(confidence !== undefined ? { confidence } : {}),
+                ...(alignSource !== undefined ? { alignSource } : {}),
+                ...(precisionMs !== undefined ? { precisionMs } : {}),
+              }
             : a
         )
       );
@@ -201,8 +208,39 @@ export default function App() {
       const r = await apiFetch('/api/rooms', { method: 'POST' });
       const data = await r.json();
       await openRoom(data.roomId);
+      return data.roomId;
     } finally {
       inFlightRef.current.create = false;
+    }
+  };
+
+  const handleLoadDemo = async (existingRoomId) => {
+    if (demoLoading) return;
+    setDemoLoading(true);
+    try {
+      let targetRoomId = existingRoomId || roomId;
+      if (!targetRoomId) {
+        const r = await apiFetch('/api/rooms', { method: 'POST' });
+        const d = await r.json();
+        targetRoomId = d.roomId;
+        await openRoom(targetRoomId);
+      }
+      const res = await apiFetch('/api/rooms/' + encodeURIComponent(targetRoomId) + '/demo', { method: 'POST' });
+      if (!res.ok) {
+        alert('Could not load demo clips');
+        return;
+      }
+      const data = await res.json();
+      const loadedAngles = data.angles || [];
+      setAngles(loadedAngles);
+      const firstId = loadedAngles[0]?.id || null;
+      setActiveAngleId(firstId);
+      setAlignChip({ label: 'Not aligned', ok: false });
+      setStatusText('Demo loaded (2 angles) — click Auto-align, then Play & Switch!');
+      setView('replay');
+      socketRef.current?.emit('activeAngle', { roomId: targetRoomId, angleId: firstId });
+    } finally {
+      setDemoLoading(false);
     }
   };
 
@@ -315,7 +353,13 @@ export default function App() {
       if (!refAnalysis) throw new Error('No clear onset in the reference clip');
       lastAnalysesRef.current.set(ref.id, refAnalysis);
 
-      const updates = [{ angleId: ref.id, offsetMs: 0, confidence: refAnalysis.confidence }];
+      const updates = [{
+        angleId: ref.id,
+        offsetMs: 0,
+        confidence: refAnalysis.confidence,
+        alignSource: 'audio',
+        precisionMs: refAnalysis.precisionMs,
+      }];
       const failed = [];
       for (const a of angles.slice(1)) {
         const analysis = await analyzeAudioUrl(a.file).catch(() => null);
@@ -328,6 +372,8 @@ export default function App() {
           angleId: a.id,
           offsetMs: refAnalysis.onsetMs - analysis.onsetMs,
           confidence: Math.min(refAnalysis.confidence, analysis.confidence),
+          alignSource: 'audio',
+          precisionMs: Math.max(refAnalysis.precisionMs || 6, analysis.precisionMs || 6),
         });
       }
       await saveBatchOffsets(updates);
@@ -375,7 +421,13 @@ export default function App() {
       const ref = angles[0];
       const refHit = await detectVisualFlash(ref.file);
       if (!refHit) throw new Error('No sharp brightness flash found in reference clip');
-      const updates = [{ angleId: ref.id, offsetMs: 0, confidence: refHit.confidence }];
+      const updates = [{
+        angleId: ref.id,
+        offsetMs: 0,
+        confidence: refHit.confidence,
+        alignSource: 'flash',
+        precisionMs: refHit.precisionMs || 20,
+      }];
       const failed = [];
       for (const a of angles.slice(1)) {
         const hit = await detectVisualFlash(a.file).catch(() => null);
@@ -387,6 +439,8 @@ export default function App() {
           angleId: a.id,
           offsetMs: refHit.onsetMs - hit.onsetMs,
           confidence: Math.min(refHit.confidence, hit.confidence),
+          alignSource: 'flash',
+          precisionMs: Math.max(refHit.precisionMs || 20, hit.precisionMs || 20),
         });
       }
       await saveBatchOffsets(updates);
@@ -420,14 +474,14 @@ export default function App() {
     }
   };
 
-  const handleSaveOffset = async (angleId, offsetMs, confidence) => {
+  const handleSaveOffset = async (angleId, offsetMs, confidence, alignSource) => {
     if (!roomId || !angleId) return;
     const r = await apiFetch(
       '/api/rooms/' + encodeURIComponent(roomId) + '/angles/' + encodeURIComponent(angleId) + '/offset',
       {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ offsetMs, confidence }),
+        body: JSON.stringify({ offsetMs, confidence, ...(alignSource !== undefined ? { alignSource } : {}) }),
       }
     );
     if (r.ok) {
@@ -580,7 +634,12 @@ export default function App() {
           <AnimatePresence mode="wait">
             {view === 'landing' && (
               <motion.div key="landing" exit={{ opacity: 0, y: -12 }} transition={{ duration: 0.22 }}>
-                <HeroLanding reducedMotion={perf.reducedMotion} onCreateRoom={handleCreateRoom} />
+                <HeroLanding
+                  reducedMotion={perf.reducedMotion}
+                  demoLoading={demoLoading}
+                  onCreateRoom={handleCreateRoom}
+                  onTryDemo={() => handleLoadDemo(null)}
+                />
               </motion.div>
             )}
 
@@ -590,8 +649,10 @@ export default function App() {
                   key="setup"
                   angles={angles}
                   uploading={uploading}
+                  demoLoading={demoLoading}
                   reducedMotion={perf.reducedMotion}
                   onUpload={handleUpload}
+                  onLoadDemo={() => handleLoadDemo(roomId)}
                   onDeleteAngle={handleDeleteAngle}
                   onOpenReplay={handleOpenReplay}
                 />
@@ -674,7 +735,7 @@ export default function App() {
             onClose={() => setManualOpen(false)}
             onApply={async (offsetMs) => {
               if (!tgtAngle) return;
-              await handleSaveOffset(tgtAngle.id, offsetMs, null);
+              await handleSaveOffset(tgtAngle.id, offsetMs, null, 'manual');
               socketRef.current?.emit('alignManual', { roomId, angleId: tgtAngle.id, offsetMs });
               setAlignChip({ label: 'Aligned (manual)', ok: true });
               setManualOpen(false);

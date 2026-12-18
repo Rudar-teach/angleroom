@@ -1,12 +1,12 @@
 import React, { useEffect, useRef } from 'react';
 import gsap from 'gsap';
 import { ScrollTrigger } from 'gsap/ScrollTrigger';
-import { Sparkles, Radio, Compass, Users } from 'lucide-react';
+import { Sparkles, Radio, Compass, Users, PlayCircle } from 'lucide-react';
 import { AnimatedHeadline, MagneticButton, TiltCard } from './MotionPrimitives';
 
 gsap.registerPlugin(ScrollTrigger);
 
-export default function HeroLanding({ reducedMotion, onCreateRoom }) {
+export default function HeroLanding({ reducedMotion, demoLoading, onCreateRoom, onTryDemo }) {
   const rootRef = useRef(null);
 
   useEffect(() => {
@@ -40,7 +40,7 @@ export default function HeroLanding({ reducedMotion, onCreateRoom }) {
       <div className="max-w-3xl relative z-10">
         <div className="hero-stagger inline-flex items-center gap-2 rounded-full border border-indigo-400/40 bg-indigo-500/15 backdrop-blur-md px-3.5 py-1 text-xs font-semibold text-indigo-100 mb-5 shadow-[0_0_24px_rgba(99,102,241,0.28)]">
           <Sparkles className="w-3.5 h-3.5 text-pink-400" aria-hidden="true" />
-          <span>Multi-Angle Spatial Replay Universe</span>
+          <span>1. Upload → 2. Align → 3. Play Together</span>
         </div>
 
         <h2 className="cosmic-text-shadow text-4xl sm:text-5xl md:text-6xl font-bold tracking-tight leading-[1.08] text-white">
@@ -51,10 +51,10 @@ export default function HeroLanding({ reducedMotion, onCreateRoom }) {
         </h2>
 
         <p className="cosmic-text-shadow text-slate-200 text-sm sm:text-base md:text-lg mt-5 leading-relaxed max-w-2xl">
-          Upload clips from every friend’s camera, align automatically on shared audio or visual flash, navigate angles in 3D space, and watch together in real-time lockstep.
+          Upload clips from every friend’s camera, align automatically on shared audio or visual flash, and switch angles without losing the beat.
         </p>
 
-        <div className="hero-stagger flex flex-wrap items-center gap-4 mt-7">
+        <div className="hero-stagger flex flex-wrap items-center gap-3 mt-7">
           <MagneticButton
             variant="primary"
             reducedMotion={reducedMotion}
@@ -63,9 +63,17 @@ export default function HeroLanding({ reducedMotion, onCreateRoom }) {
           >
             Launch Replay Room
           </MagneticButton>
-          <span className="cosmic-text-shadow text-xs text-slate-200 font-mono">
-            Or enter a Room ID in the top bar to join friends
-          </span>
+          <MagneticButton
+            id="btnTryDemo"
+            variant="cosmic"
+            disabled={demoLoading}
+            reducedMotion={reducedMotion}
+            onClick={onTryDemo}
+            className="!px-5 !py-3 text-base"
+          >
+            <PlayCircle className="w-4 h-4" aria-hidden="true" />
+            <span>{demoLoading ? 'Loading Demo…' : 'Try 2-Angle Demo'}</span>
+          </MagneticButton>
         </div>
       </div>
 

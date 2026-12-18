@@ -46,6 +46,7 @@ const ALLOWED_ORIGINS = new Set(
 );
 
 const UPLOAD_DIR = path.join(__dirname, 'uploads');
+const DEMO_DIR = path.join(__dirname, 'client', 'public', 'demo');
 const DATA_DIR = path.join(__dirname, 'data');
 const CLIENT_DIST = path.join(__dirname, 'dist');
 const ROOMS_FILE = path.join(DATA_DIR, 'rooms.json');
@@ -217,6 +218,8 @@ function snapshotOffsets(room) {
     id: a.id,
     offsetMs: a.offsetMs || 0,
     confidence: a.confidence ?? null,
+    alignSource: a.alignSource ?? null,
+    precisionMs: a.precisionMs ?? null,
   }));
 }
 
@@ -233,6 +236,8 @@ function applyOffsetSnapshot(room, snap) {
     if (entry) {
       a.offsetMs = entry.offsetMs;
       a.confidence = entry.confidence;
+      a.alignSource = entry.alignSource ?? null;
+      a.precisionMs = entry.precisionMs ?? null;
     }
   });
 }
@@ -717,6 +722,52 @@ app.post('/api/rooms', (req, res) => {
   res.json({ roomId, expiresAt: rooms.get(roomId).expiresAt });
 });
 
+// Load built-in 2-angle demo clips into a room
+app.post('/api/rooms/:roomId/demo', (req, res) => {
+  const roomId = safeId(req.params.roomId);
+  const room = rooms.get(roomId);
+  if (!room) return res.status(404).json({ error: 'Room not found' });
+
+  const demoSpecs = [
+    { id: 'front-view', name: 'Front View', fileName: 'front.webm', pos: { x: 50, y: 86, azimuth: 180 } },
+    { id: 'side-view', name: 'Side View', fileName: 'side.webm', pos: { x: 14, y: 50, azimuth: 270 } },
+  ];
+
+  const dir = path.join(UPLOAD_DIR, roomId);
+  ensureDir(dir);
+
+  demoSpecs.forEach((spec) => {
+    const src = path.join(DEMO_DIR, spec.fileName);
+    if (!fs.existsSync(src)) return;
+    const dstName = `${spec.id}.webm`;
+    fs.copyFileSync(src, path.join(dir, dstName));
+    const existing = room.angles.find((a) => a.id === spec.id);
+    const angle = {
+      id: spec.id,
+      name: spec.name,
+      file: `/uploads/${roomId}/${dstName}`,
+      offsetMs: 0,
+      confidence: null,
+      alignSource: null,
+      precisionMs: null,
+      durationMs: null,
+      x: spec.pos.x,
+      y: spec.pos.y,
+      azimuth: spec.pos.azimuth,
+    };
+    if (existing) Object.assign(existing, angle);
+    else room.angles.push(angle);
+  });
+
+  saveRooms();
+  io.to(roomId).emit('anglesUpdated', {
+    angles: room.angles,
+    canUndo: room.alignmentHistory.length > 0,
+    canRedo: room.alignmentRedo.length > 0,
+  });
+  res.json({ angles: room.angles });
+});
+
 app.get('/api/rooms/:roomId', (req, res) => {
   const room = rooms.get(safeId(req.params.roomId));
   if (!room) return res.status(404).json({ error: 'Room not found' });
@@ -882,6 +933,12 @@ app.post('/api/rooms/:roomId/angles/:angleId/offset', (req, res) => {
   if (req.body.confidence !== undefined) {
     angle.confidence = req.body.confidence === null ? null : clamp(Number(req.body.confidence) || 0, 0, 100);
   }
+  if (req.body.alignSource !== undefined) {
+    angle.alignSource = req.body.alignSource ? sanitizeText(req.body.alignSource, 24) : null;
+  }
+  if (req.body.precisionMs !== undefined) {
+    angle.precisionMs = req.body.precisionMs === null ? null : Math.max(1, Math.round(Number(req.body.precisionMs) || 0));
+  }
   saveRooms();
   res.json({
     angle,
@@ -898,7 +955,7 @@ app.post('/api/rooms/:roomId/alignment/batch', (req, res) => {
   if (!updates.length) return res.status(400).json({ error: 'updates array is required' });
 
   pushAlignmentSnapshot(room);
-  updates.forEach(({ angleId, offsetMs, confidence }) => {
+  updates.forEach(({ angleId, offsetMs, confidence, alignSource, precisionMs }) => {
     const angle = room.angles.find((a) => a.id === safeId(angleId));
     const val = Number(offsetMs);
     if (!angle || !Number.isFinite(val) || Math.abs(val) > 3600 * 1000) return;
@@ -906,6 +963,8 @@ app.post('/api/rooms/:roomId/alignment/batch', (req, res) => {
     if (confidence !== undefined) {
       angle.confidence = confidence === null ? null : clamp(Number(confidence) || 0, 0, 100);
     }
+    if (alignSource !== undefined) angle.alignSource = alignSource ? sanitizeText(alignSource, 24) : null;
+    if (precisionMs !== undefined) angle.precisionMs = precisionMs === null ? null : Math.max(1, Math.round(Number(precisionMs) || 0));
   });
   saveRooms();
   const payload = {

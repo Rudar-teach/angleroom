@@ -83,9 +83,11 @@ export async function analyzeAudioUrl(url) {
       peaks[b] = peak;
     }
 
+    const precisionMs = Math.max(4, Math.ceil((hop / buf.sampleRate) * 1000));
     const result = {
       onsetMs: ((firstIdx + 1) * hop) / buf.sampleRate * 1000,
       confidence: Math.round(Math.min(1, fmax / 0.5) * 100),
+      precisionMs,
       anchors,
       peaks,
       durationSec: buf.duration,
@@ -164,6 +166,92 @@ export function drawWaveform(canvas, analysis, currentTime, duration, markSec, z
   return { winStart, span };
 }
 
+export async function validatePlayableVideo(file) {
+  if (!file) return { ok: false, reason: 'No file selected.' };
+  const objectUrl = URL.createObjectURL(file);
+  const v = document.createElement('video');
+  v.muted = true;
+  v.playsInline = true;
+  v.preload = 'auto';
+
+  try {
+    const result = await new Promise((resolve) => {
+      let settled = false;
+      const done = (res) => {
+        if (settled) return;
+        settled = true;
+        clearTimeout(timer);
+        resolve(res);
+      };
+
+      const timer = setTimeout(() => {
+        done({
+          ok: false,
+          reason: `Timed out decoding "${file.name}". The browser could not decode its video frames—export as H.264 MP4 or WebM (VP8/VP9).`,
+        });
+      }, 7000);
+
+      v.onerror = () => {
+        done({
+          ok: false,
+          reason: `Cannot play "${file.name}": unsupported video container or codec. Please convert to H.264 MP4 or WebM (VP8/VP9).`,
+        });
+      };
+
+      v.onloadeddata = () => {
+        if (!Number.isFinite(v.duration) || v.duration <= 0.05) {
+          return done({
+            ok: false,
+            reason: `"${file.name}" reported 0:00 duration and cannot be scrubbed or synced.`,
+          });
+        }
+        if (!v.videoWidth || !v.videoHeight) {
+          return done({
+            ok: false,
+            reason: `"${file.name}" has no decodable video track (0×0 frames). Use H.264 MP4 or WebM (VP8/VP9).`,
+          });
+        }
+        // Verify seek decode does not hang
+        const probeT = Math.min(0.1, v.duration * 0.2);
+        const seekTimeout = setTimeout(() => {
+          done({ ok: true, duration: v.duration, width: v.videoWidth, height: v.videoHeight });
+        }, 1200);
+        v.addEventListener(
+          'seeked',
+          () => {
+            clearTimeout(seekTimeout);
+            done({ ok: true, duration: v.duration, width: v.videoWidth, height: v.videoHeight });
+          },
+          { once: true }
+        );
+        v.currentTime = probeT;
+      };
+
+      v.src = objectUrl;
+    });
+    return result;
+  } finally {
+    v.removeAttribute('src');
+    v.load();
+    URL.revokeObjectURL(objectUrl);
+  }
+}
+
+async function sampleLuminanceAt(v, ctx, canvas, t) {
+  await new Promise((res) => {
+    const timer = setTimeout(res, 220);
+    v.addEventListener('seeked', () => { clearTimeout(timer); res(); }, { once: true });
+    v.currentTime = t;
+  });
+  ctx.drawImage(v, 0, 0, canvas.width, canvas.height);
+  const data = ctx.getImageData(0, 0, canvas.width, canvas.height).data;
+  let sum = 0;
+  for (let i = 0; i < data.length; i += 4) {
+    sum += 0.299 * data[i] + 0.587 * data[i + 1] + 0.114 * data[i + 2];
+  }
+  return sum / (canvas.width * canvas.height * 255);
+}
+
 export async function detectVisualFlash(url) {
   const v = document.createElement('video');
   v.src = url;
@@ -180,37 +268,56 @@ export async function detectVisualFlash(url) {
   c.width = 48;
   c.height = 28;
   const ctx = c.getContext('2d', { willReadFrequently: true });
-  const step = 0.12;
-  const lums = [];
 
-  for (let t = 0.1; t < dur; t += step) {
-    await new Promise((res) => {
-      const timer = setTimeout(res, 250);
-      v.addEventListener('seeked', () => { clearTimeout(timer); res(); }, { once: true });
-      v.currentTime = t;
-    });
-    ctx.drawImage(v, 0, 0, c.width, c.height);
-    const data = ctx.getImageData(0, 0, c.width, c.height).data;
-    let sum = 0;
-    for (let i = 0; i < data.length; i += 4) {
-      sum += 0.299 * data[i] + 0.587 * data[i + 1] + 0.114 * data[i + 2];
-    }
-    lums.push({ t, l: sum / (c.width * c.height * 255) });
+  // Pass 1: Coarse scan (100 ms steps)
+  const coarseStep = 0.1;
+  const coarse = [];
+  for (let t = 0.08; t < dur; t += coarseStep) {
+    coarse.push({ t, l: await sampleLuminanceAt(v, ctx, c, t) });
   }
-  if (lums.length < 3) return null;
+  if (coarse.length < 3) return null;
+
   let bestJump = 0;
-  let bestT = null;
-  for (let i = 1; i < lums.length; i++) {
-    const jump = lums[i].l - lums[i - 1].l;
+  let coarseT = null;
+  for (let i = 1; i < coarse.length; i++) {
+    const jump = coarse[i].l - coarse[i - 1].l;
     if (jump > bestJump) {
       bestJump = jump;
-      bestT = lums[i].t;
+      coarseT = coarse[i].t;
     }
   }
-  if (bestT == null || bestJump < 0.08) return null;
+  if (coarseT == null || bestJump < 0.08) return null;
+
+  // Pass 2: Fine 16ms (~60fps) edge refinement around detected flash window
+  const winStart = Math.max(0.02, coarseT - 0.22);
+  const winEnd = Math.min(dur - 0.02, coarseT + 0.12);
+  const fineStep = 0.016;
+  const fine = [];
+  for (let t = winStart; t <= winEnd; t += fineStep) {
+    fine.push({ t, l: await sampleLuminanceAt(v, ctx, c, t) });
+  }
+
+  let fineJump = 0;
+  let finePeakIdx = 1;
+  for (let i = 1; i < fine.length; i++) {
+    const jump = fine[i].l - fine[i - 1].l;
+    if (jump > fineJump) {
+      fineJump = jump;
+      finePeakIdx = i;
+    }
+  }
+
+  // Sub-step linear interpolation on the steepest rising edge
+  const prev = fine[finePeakIdx - 1];
+  const curr = fine[finePeakIdx];
+  const midLum = (prev.l + curr.l) / 2;
+  const frac = curr.l !== prev.l ? (midLum - prev.l) / (curr.l - prev.l) : 0.5;
+  const exactSec = prev.t + Math.max(0, Math.min(1, frac)) * (curr.t - prev.t);
+
   return {
-    onsetMs: bestT * 1000,
-    confidence: Math.round(Math.min(1, bestJump / 0.35) * 100),
+    onsetMs: exactSec * 1000,
+    confidence: Math.round(Math.min(1, fineJump / 0.35) * 100),
+    precisionMs: 20,
   };
 }
 

@@ -13,6 +13,7 @@ import {
   Redo2,
   Send,
   RotateCcw,
+  SlidersHorizontal,
 } from 'lucide-react';
 import {
   azimuthLabel,
@@ -67,6 +68,7 @@ export default function ReplayStudio({
   const applyingRemoteRef = useRef(false);
   const switchTimerRef = useRef(null);
 
+  const [showAdvanced, setShowAdvanced] = useState(false);
   const [viewMode, setViewMode] = useState('single'); // 'single' | 'split' | 'grid'
   const [splitAngleId, setSplitAngleId] = useState('');
   const [masterAudioAngleId, setMasterAudioAngleId] = useState('');
@@ -89,7 +91,6 @@ export default function ReplayStudio({
   const offsetSec = (a) => ((a && a.offsetMs) || 0) / 1000;
   const activeAngle = angleById(activeAngleId);
 
-  // GSAP scroll-reveal on mount
   useEffect(() => {
     if (reducedMotion || !rootRef.current) return;
     const ctx = gsap.context(() => {
@@ -104,7 +105,6 @@ export default function ReplayStudio({
     return () => ctx.revert();
   }, [reducedMotion]);
 
-  // Keep split & offset selects valid
   useEffect(() => {
     if (!angles.length) return;
     if (!angleById(offsetAngleId)) {
@@ -146,12 +146,10 @@ export default function ReplayStudio({
     return () => el.removeEventListener('change', onNativeChange);
   }, [offsetAngleId, offsetBaseMs, onSaveOffset]);
 
-  // Scroll chat to bottom
   useEffect(() => {
     chatEndRef.current?.scrollIntoView({ behavior: reducedMotion ? 'auto' : 'smooth' });
   }, [chat.length, reducedMotion]);
 
-  // Load main video whenever activeAngleId changes
   const prevAngleRef = useRef(null);
   useEffect(() => {
     const v = mainVideoRef.current;
@@ -198,7 +196,6 @@ export default function ReplayStudio({
     };
   }, [activeAngleId]);
 
-  // Master audio lock sync
   useEffect(() => {
     const v = mainVideoRef.current;
     const ma = masterAudioRef.current;
@@ -221,7 +218,6 @@ export default function ReplayStudio({
     };
   }, [masterAudioAngleId]);
 
-  // Playback rate sync
   useEffect(() => {
     if (mainVideoRef.current) mainVideoRef.current.playbackRate = playbackRate;
     if (splitVideoRef.current) splitVideoRef.current.playbackRate = playbackRate;
@@ -231,7 +227,6 @@ export default function ReplayStudio({
     });
   }, [playbackRate]);
 
-  // Sync secondary panes
   const syncElementToMain = (elem, targetAngle, forceSeek) => {
     const main = mainVideoRef.current;
     if (!elem || !main || !targetAngle || !activeAngle || elem.readyState < 1) return;
@@ -270,7 +265,6 @@ export default function ReplayStudio({
     }
   };
 
-  // Watch-together Socket.io remote playback + Follow Host Cam
   useEffect(() => {
     if (!socket) return;
     const handleRemote = (kind) => ({ angleId, currentTime: remoteTime }) => {
@@ -309,7 +303,6 @@ export default function ReplayStudio({
     };
   }, [socket, angles, activeAngleId, followHostCam, isHost]);
 
-  // Keyboard shortcuts: Space play/pause, 1-9 switch angle
   useEffect(() => {
     const onKey = (e) => {
       if (/INPUT|TEXTAREA|SELECT/.test(document.activeElement?.tagName)) return;
@@ -338,32 +331,42 @@ export default function ReplayStudio({
     });
   };
 
-  // Sync Health calculation
+  // Honest Sync Health: distinguishes detection signal strength from offset precision
   const syncHealth = (() => {
-    if (angles.length < 2) return { label: 'Sync Health: —', cls: 'bg-white/5 border-white/15 text-slate-300' };
+    if (angles.length < 2) {
+      return { label: 'Sync: Add ≥2 angles', cls: 'bg-white/5 border-white/15 text-slate-300' };
+    }
+    const sources = new Set(angles.map((a) => a.alignSource).filter(Boolean));
     const confs = angles.map((a) => a.confidence).filter((c) => typeof c === 'number');
+    const precs = angles.map((a) => a.precisionMs).filter((p) => typeof p === 'number');
+    const maxPrec = precs.length ? Math.max(...precs) : null;
+
     if (!confs.length) {
       const any = angles.some((a) => Math.abs(a.offsetMs || 0) > 0);
       return {
-        label: any ? 'Sync Health: Manual' : 'Sync Health: Unaligned',
-        cls: 'bg-white/5 border-white/15 text-slate-300',
+        label: any ? 'Manual Sync (User-Marked)' : 'Step 2: Click Auto-align',
+        cls: any ? 'bg-indigo-500/15 border-indigo-400/50 text-indigo-200' : 'bg-amber-500/15 border-amber-400/50 text-amber-200',
       };
     }
-    const minConf = Math.min(...confs);
-    if (minConf >= 75) {
+
+    const minSignal = Math.min(...confs);
+    const methodLabel = sources.has('flash') ? 'Flash' : 'Audio';
+    const precText = maxPrec ? ` · ±${maxPrec} ms res` : '';
+    if (minSignal >= 75) {
       return {
-        label: `Sync Health: Tight (${minConf}%)`,
-        cls: 'bg-emerald-500/15 border-emerald-400/50 text-emerald-300',
+        label: `${methodLabel} Signal ${minSignal}%${precText}`,
+        cls: 'bg-emerald-500/15 border-emerald-400/50 text-emerald-200',
       };
     }
     return {
-      label: `Sync Health: Check (${minConf}%)`,
-      cls: 'bg-amber-500/15 border-amber-400/50 text-amber-300',
+      label: `Weak ${methodLabel} Signal (${minSignal}%)${precText} — verify manually`,
+      cls: 'bg-amber-500/15 border-amber-400/50 text-amber-200',
     };
   })();
 
   const activeIdx = Math.max(0, angles.findIndex((a) => a.id === activeAngleId));
   const splitAngle = angleById(splitAngleId);
+  const alignedDone = alignChip.ok;
 
   return (
     <motion.section
@@ -374,18 +377,32 @@ export default function ReplayStudio({
       transition={{ duration: 0.4, ease: [0.22, 1, 0.36, 1] }}
       className="glass-panel rounded-2xl p-4 md:p-5 flex flex-col gap-4"
     >
-      {/* Toolbar */}
+      {/* Guided Stepper + Primary Action Bar */}
       <div className="studio-reveal flex flex-wrap items-center justify-between gap-2.5">
         <div className="flex flex-wrap items-center gap-2">
+          <div className="hidden sm:flex items-center gap-1.5 text-xs font-semibold mr-1">
+            <span className="rounded-full bg-emerald-500/15 border border-emerald-400/40 text-emerald-200 px-2.5 py-0.5">1. Upload ✓</span>
+            <span className="text-slate-400">→</span>
+            <span className={`rounded-full border px-2.5 py-0.5 ${alignedDone ? 'bg-emerald-500/15 border-emerald-400/40 text-emerald-200' : 'bg-pink-500/25 border-pink-400/60 text-pink-200'}`}>
+              2. Align {alignedDone ? '✓' : ''}
+            </span>
+            <span className="text-slate-400">→</span>
+            <span className={`rounded-full border px-2.5 py-0.5 ${alignedDone ? 'bg-pink-500/25 border-pink-400/60 text-pink-200' : 'bg-white/5 border-white/10 text-slate-300'}`}>
+              3. Play
+            </span>
+          </div>
+
           <div className="inline-flex items-center gap-2 rounded-full border border-white/15 bg-indigo-950/35 backdrop-blur-md px-3 py-1.5 text-xs">
             <span className="h-2 w-2 rounded-full bg-emerald-400 shadow-[0_0_8px_#34d399]" />
             <span id="status" className="text-slate-100">{statusText}</span>
           </div>
+
           <span id="syncHealthBadge" className={`rounded-full border px-3 py-1 text-xs font-semibold ${syncHealth.cls}`}>
             {syncHealth.label}
           </span>
         </div>
 
+        {/* Core Controls First; Advanced Controls behind toggle */}
         <div className="grid grid-cols-2 sm:flex sm:flex-wrap items-center gap-1.5 w-full sm:w-auto">
           <MagneticButton id="btnBackToUpload" reducedMotion={reducedMotion} onClick={onBackToUpload} className="min-h-[42px] sm:min-h-0 !px-2.5 !py-1.5 !text-xs">
             <Plus className="w-3.5 h-3.5 shrink-0" />
@@ -402,27 +419,20 @@ export default function ReplayStudio({
             <Activity className="w-3.5 h-3.5 shrink-0" />
             <span>{autoAligning ? 'Detecting…' : 'Auto-align'}</span>
           </MagneticButton>
-          <MagneticButton
-            id="btnFlashAlign"
-            disabled={flashAligning}
-            reducedMotion={reducedMotion}
-            onClick={onFlashAlign}
-            className="min-h-[42px] sm:min-h-0 !px-2.5 !py-1.5 !text-xs"
-          >
-            <Zap className="w-3.5 h-3.5 text-amber-300 shrink-0" />
-            <span>{flashAligning ? 'Scanning…' : 'Flash align'}</span>
-          </MagneticButton>
           <MagneticButton id="btnManualAlign" reducedMotion={reducedMotion} onClick={onOpenManual} className="min-h-[42px] sm:min-h-0 !px-2.5 !py-1.5 !text-xs">
             <Crosshair className="w-3.5 h-3.5 shrink-0" />
-            <span>Manual &amp; Wave</span>
+            <span>Manual align</span>
           </MagneticButton>
-          <MagneticButton id="btnUndoAlign" disabled={!canUndo} reducedMotion={reducedMotion} onClick={onUndo} className="min-h-[42px] sm:min-h-0 !px-2.5 !py-1.5 !text-xs">
-            <Undo2 className="w-3.5 h-3.5 shrink-0" />
-            <span>Undo</span>
-          </MagneticButton>
-          <MagneticButton id="btnRedoAlign" disabled={!canRedo} reducedMotion={reducedMotion} onClick={onRedo} className="min-h-[42px] sm:min-h-0 !px-2.5 !py-1.5 !text-xs">
-            <Redo2 className="w-3.5 h-3.5 shrink-0" />
-            <span>Redo</span>
+          <MagneticButton
+            id="btnToggleAdvanced"
+            active={showAdvanced}
+            aria-expanded={showAdvanced}
+            reducedMotion={reducedMotion}
+            onClick={() => setShowAdvanced((v) => !v)}
+            className="min-h-[42px] sm:min-h-0 !px-2.5 !py-1.5 !text-xs"
+          >
+            <SlidersHorizontal className="w-3.5 h-3.5 shrink-0" />
+            <span>{showAdvanced ? 'Hide Advanced' : 'Advanced'}</span>
           </MagneticButton>
           <span
             id="alignChip"
@@ -437,23 +447,48 @@ export default function ReplayStudio({
         </div>
       </div>
 
-      {/* Candidate Sync Anchors */}
-      {anchors.length > 1 && (
-        <div id="anchorBar" className="flex flex-wrap items-center gap-2 rounded-xl border border-white/12 bg-indigo-950/30 backdrop-blur-md px-3 py-2">
-          <span className="text-xs font-semibold text-slate-400">Sync anchors:</span>
-          <div id="anchorPills" className="flex flex-wrap gap-1.5">
-            {anchors.map((anc, idx) => (
-              <MagneticButton
-                key={idx}
-                active={anc.selected}
-                reducedMotion={reducedMotion}
-                onClick={() => onSelectAnchor(idx)}
-                className="!px-2.5 !py-1 !text-xs"
-              >
-                Peak #{idx + 1} @ {formatTime(anc.onsetMs / 1000)} ({anc.confidence}%)
-              </MagneticButton>
-            ))}
+      {/* Advanced Alignment Tools (hidden until toggled) */}
+      {showAdvanced && (
+        <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-white/12 bg-indigo-950/30 backdrop-blur-md px-3 py-2">
+          <div className="flex flex-wrap items-center gap-1.5">
+            <MagneticButton
+              id="btnFlashAlign"
+              disabled={flashAligning}
+              reducedMotion={reducedMotion}
+              onClick={onFlashAlign}
+              className="!px-2.5 !py-1.5 !text-xs"
+            >
+              <Zap className="w-3.5 h-3.5 text-amber-300 shrink-0" />
+              <span>{flashAligning ? 'Scanning…' : 'Flash align (±20ms)'}</span>
+            </MagneticButton>
+            <MagneticButton id="btnUndoAlign" disabled={!canUndo} reducedMotion={reducedMotion} onClick={onUndo} className="!px-2.5 !py-1.5 !text-xs">
+              <Undo2 className="w-3.5 h-3.5 shrink-0" />
+              <span>Undo</span>
+            </MagneticButton>
+            <MagneticButton id="btnRedoAlign" disabled={!canRedo} reducedMotion={reducedMotion} onClick={onRedo} className="!px-2.5 !py-1.5 !text-xs">
+              <Redo2 className="w-3.5 h-3.5 shrink-0" />
+              <span>Redo</span>
+            </MagneticButton>
           </div>
+
+          {anchors.length > 1 && (
+            <div id="anchorBar" className="flex flex-wrap items-center gap-1.5">
+              <span className="text-xs font-semibold text-slate-300">Sync anchors:</span>
+              <div id="anchorPills" className="flex flex-wrap gap-1.5">
+                {anchors.map((anc, idx) => (
+                  <MagneticButton
+                    key={idx}
+                    active={anc.selected}
+                    reducedMotion={reducedMotion}
+                    onClick={() => onSelectAnchor(idx)}
+                    className="!px-2.5 !py-1 !text-xs"
+                  >
+                    Peak #{idx + 1} @ {formatTime(anc.onsetMs / 1000)} ({anc.confidence}%)
+                  </MagneticButton>
+                ))}
+              </div>
+            </div>
+          )}
         </div>
       )}
 
@@ -461,78 +496,80 @@ export default function ReplayStudio({
       <div className="studio-reveal grid grid-cols-1 lg:grid-cols-[1fr_310px] gap-4 items-start">
         {/* Left Player Column */}
         <div className="flex flex-col gap-2.5 min-w-0">
-          <div className="flex flex-col sm:flex-row sm:flex-wrap sm:items-center justify-between gap-2">
-            <div className="grid grid-cols-3 sm:flex gap-1.5 w-full sm:w-auto" role="group" aria-label="Player layout mode">
-              <MagneticButton id="btnModeSingle" active={viewMode === 'single'} reducedMotion={reducedMotion} onClick={() => setViewMode('single')} className="min-h-[40px] sm:min-h-0 !px-2 !py-1 !text-xs">
-                Single
-              </MagneticButton>
-              <MagneticButton id="btnModeSplit" active={viewMode === 'split'} reducedMotion={reducedMotion} onClick={() => setViewMode('split')} className="min-h-[40px] sm:min-h-0 !px-2 !py-1 !text-xs">
-                Split
-              </MagneticButton>
-              <MagneticButton id="btnModeGrid" active={viewMode === 'grid'} reducedMotion={reducedMotion} onClick={() => setViewMode('grid')} className="min-h-[40px] sm:min-h-0 !px-2 !py-1 !text-xs">
-                Grid
-              </MagneticButton>
-            </div>
+          {showAdvanced && (
+            <div className="flex flex-col sm:flex-row sm:flex-wrap sm:items-center justify-between gap-2">
+              <div className="grid grid-cols-3 sm:flex gap-1.5 w-full sm:w-auto" role="group" aria-label="Player layout mode">
+                <MagneticButton id="btnModeSingle" active={viewMode === 'single'} reducedMotion={reducedMotion} onClick={() => setViewMode('single')} className="min-h-[40px] sm:min-h-0 !px-2 !py-1 !text-xs">
+                  Single
+                </MagneticButton>
+                <MagneticButton id="btnModeSplit" active={viewMode === 'split'} reducedMotion={reducedMotion} onClick={() => setViewMode('split')} className="min-h-[40px] sm:min-h-0 !px-2 !py-1 !text-xs">
+                  Split
+                </MagneticButton>
+                <MagneticButton id="btnModeGrid" active={viewMode === 'grid'} reducedMotion={reducedMotion} onClick={() => setViewMode('grid')} className="min-h-[40px] sm:min-h-0 !px-2 !py-1 !text-xs">
+                  Grid
+                </MagneticButton>
+              </div>
 
-            <div className="flex flex-wrap items-center gap-2">
-              {viewMode === 'split' && (
+              <div className="flex flex-wrap items-center gap-2">
+                {viewMode === 'split' && (
+                  <div className="inline-flex items-center gap-1.5 text-xs text-slate-300">
+                    <label htmlFor="splitAngleSelect">Compare:</label>
+                    <select
+                      id="splitAngleSelect"
+                      value={splitAngleId}
+                      onChange={(e) => setSplitAngleId(e.target.value)}
+                      className="cosmic-input !py-1.5 !px-2 text-xs min-h-[38px] sm:min-h-0"
+                    >
+                      {angles.map((a) => (
+                        <option key={a.id} value={a.id}>{a.name}</option>
+                      ))}
+                    </select>
+                  </div>
+                )}
+
                 <div className="inline-flex items-center gap-1.5 text-xs text-slate-300">
-                  <label htmlFor="splitAngleSelect">Compare:</label>
+                  <label htmlFor="masterAudioSelect">Audio Lock:</label>
                   <select
-                    id="splitAngleSelect"
-                    value={splitAngleId}
-                    onChange={(e) => setSplitAngleId(e.target.value)}
+                    id="masterAudioSelect"
+                    value={masterAudioAngleId}
+                    onChange={(e) => setMasterAudioAngleId(e.target.value)}
                     className="cosmic-input !py-1.5 !px-2 text-xs min-h-[38px] sm:min-h-0"
                   >
+                    <option value="">Active video</option>
                     {angles.map((a) => (
-                      <option key={a.id} value={a.id}>{a.name}</option>
+                      <option key={a.id} value={a.id}>Lock: {a.name}</option>
                     ))}
                   </select>
                 </div>
-              )}
 
-              <div className="inline-flex items-center gap-1.5 text-xs text-slate-300">
-                <label htmlFor="masterAudioSelect">Audio Lock:</label>
-                <select
-                  id="masterAudioSelect"
-                  value={masterAudioAngleId}
-                  onChange={(e) => setMasterAudioAngleId(e.target.value)}
-                  className="cosmic-input !py-1.5 !px-2 text-xs min-h-[38px] sm:min-h-0"
+                <MagneticButton
+                  id="btnFollowHostCam"
+                  active={followHostCam}
+                  reducedMotion={reducedMotion}
+                  onClick={() => {
+                    const next = !followHostCam;
+                    setFollowHostCam(next);
+                    if (next && !isHost && hostAngleId && angleById(hostAngleId)) {
+                      onSelectAngle(hostAngleId, { fromHostFollow: true });
+                    }
+                  }}
+                  className="!px-2.5 !py-1 !text-xs"
                 >
-                  <option value="">Active video</option>
-                  {angles.map((a) => (
-                    <option key={a.id} value={a.id}>Lock: {a.name}</option>
-                  ))}
-                </select>
+                  {followHostCam ? 'Follow Host Cam: On' : 'Follow Host Cam: Off'}
+                </MagneticButton>
+
+                <MagneticButton
+                  id="btnSpatialClick"
+                  active={spatialTap}
+                  reducedMotion={reducedMotion}
+                  onClick={() => setSpatialTap((v) => !v)}
+                  className="!px-2.5 !py-1 !text-xs"
+                >
+                  {spatialTap ? 'Spatial Tap: On' : 'Spatial Tap: Off'}
+                </MagneticButton>
               </div>
-
-              <MagneticButton
-                id="btnFollowHostCam"
-                active={followHostCam}
-                reducedMotion={reducedMotion}
-                onClick={() => {
-                  const next = !followHostCam;
-                  setFollowHostCam(next);
-                  if (next && !isHost && hostAngleId && angleById(hostAngleId)) {
-                    onSelectAngle(hostAngleId, { fromHostFollow: true });
-                  }
-                }}
-                className="!px-2.5 !py-1 !text-xs"
-              >
-                {followHostCam ? 'Follow Host Cam: On' : 'Follow Host Cam: Off'}
-              </MagneticButton>
-
-              <MagneticButton
-                id="btnSpatialClick"
-                active={spatialTap}
-                reducedMotion={reducedMotion}
-                onClick={() => setSpatialTap((v) => !v)}
-                className="!px-2.5 !py-1 !text-xs"
-              >
-                {spatialTap ? 'Spatial Tap: On' : 'Spatial Tap: Off'}
-              </MagneticButton>
             </div>
-          </div>
+          )}
 
           <div id="playerWrap" className="glass-inset rounded-2xl overflow-hidden border border-white/15 shadow-[0_24px_60px_rgba(2,4,16,0.55)]">
             <div
@@ -712,22 +749,24 @@ export default function ReplayStudio({
                   className="order-3 sm:order-none w-full sm:flex-1 h-2 cursor-pointer"
                 />
 
-                <span id="timeDisplay" className="font-mono text-xs text-slate-400 min-w-[92px] text-right ml-auto sm:ml-0 whitespace-nowrap">
+                <span id="timeDisplay" className="font-mono text-xs text-slate-300 min-w-[92px] text-right ml-auto sm:ml-0 whitespace-nowrap">
                   {formatTime(currentTime)} / {formatTime(duration)}
                 </span>
 
-                <select
-                  id="playbackRateSelect"
-                  value={playbackRate}
-                  aria-label="Playback speed"
-                  onChange={(e) => setPlaybackRate(Number(e.target.value))}
-                  className="cosmic-input !py-1 !px-2 text-xs"
-                >
-                  <option value={0.5}>0.5x</option>
-                  <option value={1}>1.0x</option>
-                  <option value={1.5}>1.5x</option>
-                  <option value={2}>2.0x</option>
-                </select>
+                {showAdvanced && (
+                  <select
+                    id="playbackRateSelect"
+                    value={playbackRate}
+                    aria-label="Playback speed"
+                    onChange={(e) => setPlaybackRate(Number(e.target.value))}
+                    className="cosmic-input !py-1 !px-2 text-xs"
+                  >
+                    <option value={0.5}>0.5x</option>
+                    <option value={1}>1.0x</option>
+                    <option value={1.5}>1.5x</option>
+                    <option value={2}>2.0x</option>
+                  </select>
+                )}
               </div>
 
               {/* 3D Curved Thumbnail Carousel */}
@@ -754,23 +793,27 @@ export default function ReplayStudio({
           </div>
         </div>
 
-        {/* Right Console Column (2-column balanced grid on md tablets, 1-column sidebar on lg+ desktops) */}
+        {/* Right Console Column */}
         <aside id="angleList" className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-1 gap-3 items-start">
-          {/* Angle Cards */}
-          <div className="glass-panel rounded-2xl p-3.5 flex flex-col gap-2.5">
+          {/* Angle Cards (always visible!) */}
+          <div className={`glass-panel rounded-2xl p-3.5 flex flex-col gap-2.5 ${!showAdvanced ? 'md:col-span-2 lg:col-span-1' : ''}`}>
             <div className="flex items-center justify-between gap-2">
               <h3 className="text-sm font-semibold text-slate-200 m-0">
-                Switch angle <span className="text-xs text-slate-400 font-normal">(1–9 · Space)</span>
+                Switch angle <span className="text-xs text-slate-300 font-normal">(keys 1–9 · Space play)</span>
               </h3>
-              <MagneticButton id="btnOrderClockwise" reducedMotion={reducedMotion} onClick={onReorderClockwise} className="!px-2.5 !py-1 !text-xs">
-                Clockwise
-              </MagneticButton>
+              {showAdvanced && (
+                <MagneticButton id="btnOrderClockwise" reducedMotion={reducedMotion} onClick={onReorderClockwise} className="!px-2.5 !py-1 !text-xs">
+                  Clockwise
+                </MagneticButton>
+              )}
             </div>
 
             <div id="angleCards" className="flex flex-col gap-2">
               {angles.map((a, i) => {
-                const az = typeof a.azimuth === 'number' ? ` · ${azimuthLabel(a.azimuth)} ${a.azimuth}°` : '';
-                const conf = a.confidence != null ? ` · ${Math.round(a.confidence)}% conf` : '';
+                const az = showAdvanced && typeof a.azimuth === 'number' ? ` · ${azimuthLabel(a.azimuth)} ${a.azimuth}°` : '';
+                const srcLabel = a.alignSource === 'flash' ? 'Flash' : a.alignSource === 'audio' ? 'Audio' : '';
+                const sig = a.confidence != null ? ` · ${srcLabel ? srcLabel + ' ' : ''}${Math.round(a.confidence)}%` : '';
+                const prec = a.precisionMs ? ` · ±${a.precisionMs}ms` : '';
                 return (
                   <TiltCard
                     key={a.id}
@@ -788,8 +831,8 @@ export default function ReplayStudio({
                       <div className="name text-sm font-semibold text-slate-100 truncate">
                         {i + 1}. {a.name}
                       </div>
-                      <div className="offset font-mono text-[11px] text-slate-400 mt-0.5 truncate">
-                        offset {Math.round(a.offsetMs || 0)} ms{conf}{az}
+                      <div className="offset font-mono text-[11px] text-slate-300 mt-0.5 truncate">
+                        offset {Math.round(a.offsetMs || 0)} ms{sig}{prec}{az}
                       </div>
                     </div>
                   </TiltCard>
@@ -798,93 +841,96 @@ export default function ReplayStudio({
             </div>
           </div>
 
-          {/* Interactive 3D Stage & Compass */}
-          <StageOrbital3D
-            angles={angles}
-            activeAngleId={activeAngleId}
-            hostAngleId={hostAngleId}
-            reducedMotion={reducedMotion}
-            onSelectAngle={onSelectAngle}
-            onMoveAngle={onMoveAngle}
-            onCompassJump={(az) => {
-              const match = findAngleByCompass(angles, az);
-              if (match) onSelectAngle(match.id);
-            }}
-          />
-
-          {/* Offset Fine-Tuning */}
-          <div className="glass-panel rounded-2xl p-3.5 flex flex-col gap-2.5 md:col-span-2 lg:col-span-1">
-            <h3 className="text-sm font-semibold text-slate-200 m-0">Offset fine-tuning</h3>
-            <label htmlFor="offsetAngleSelect" className="text-xs font-semibold text-slate-400">
-              Angle
-            </label>
-            <select
-              id="offsetAngleSelect"
-              value={offsetAngleId}
-              onChange={(e) => {
-                const nextId = e.target.value;
-                setOffsetAngleId(nextId);
-                const a = angleById(nextId);
-                setOffsetBaseMs(a ? a.offsetMs || 0 : 0);
-                setOffsetDelta(0);
-              }}
-              className="cosmic-input w-full"
-            >
-              {angles.map((a) => (
-                <option key={a.id} value={a.id}>{a.name}</option>
-              ))}
-            </select>
-
-            <input
-              ref={offsetSliderRef}
-              type="range"
-              id="offsetSlider"
-              min="-2000"
-              max="2000"
-              step="10"
-              value={offsetDelta}
-              aria-label="Offset in milliseconds"
-              onChange={(e) => {
-                setTuning(true);
-                setOffsetDelta(Number(e.target.value));
-              }}
-              onMouseUp={async () => {
-                if (!tuning) return;
-                await onSaveOffset(offsetAngleId, offsetBaseMs + offsetDelta);
-                setTuning(false);
-              }}
-              onTouchEnd={async () => {
-                if (!tuning) return;
-                await onSaveOffset(offsetAngleId, offsetBaseMs + offsetDelta);
-                setTuning(false);
-              }}
-              onKeyUp={async () => {
-                if (!tuning) return;
-                await onSaveOffset(offsetAngleId, offsetBaseMs + offsetDelta);
-                setTuning(false);
-              }}
-              className="w-full cursor-pointer"
-            />
-
-            <div className="flex items-center justify-between">
-              <span id="offsetValue" className="font-mono text-xs text-slate-200">
-                {Math.round(offsetBaseMs + offsetDelta)} ms
-              </span>
-              <MagneticButton
-                id="btnResetOffset"
+          {/* Advanced Stage & Offset Console (hidden behind toggle for clean first run) */}
+          {showAdvanced && (
+            <>
+              <StageOrbital3D
+                angles={angles}
+                activeAngleId={activeAngleId}
+                hostAngleId={hostAngleId}
                 reducedMotion={reducedMotion}
-                onClick={async () => {
-                  setOffsetBaseMs(0);
-                  setOffsetDelta(0);
-                  await onSaveOffset(offsetAngleId, 0);
+                onSelectAngle={onSelectAngle}
+                onMoveAngle={onMoveAngle}
+                onCompassJump={(az) => {
+                  const match = findAngleByCompass(angles, az);
+                  if (match) onSelectAngle(match.id);
                 }}
-                className="!px-2.5 !py-1 !text-xs"
-              >
-                <RotateCcw className="w-3 h-3" />
-                <span>Reset</span>
-              </MagneticButton>
-            </div>
-          </div>
+              />
+
+              <div className="glass-panel rounded-2xl p-3.5 flex flex-col gap-2.5 md:col-span-2 lg:col-span-1">
+                <h3 className="text-sm font-semibold text-slate-200 m-0">Offset fine-tuning</h3>
+                <label htmlFor="offsetAngleSelect" className="text-xs font-semibold text-slate-300">
+                  Angle
+                </label>
+                <select
+                  id="offsetAngleSelect"
+                  value={offsetAngleId}
+                  onChange={(e) => {
+                    const nextId = e.target.value;
+                    setOffsetAngleId(nextId);
+                    const a = angleById(nextId);
+                    setOffsetBaseMs(a ? a.offsetMs || 0 : 0);
+                    setOffsetDelta(0);
+                  }}
+                  className="cosmic-input w-full"
+                >
+                  {angles.map((a) => (
+                    <option key={a.id} value={a.id}>{a.name}</option>
+                  ))}
+                </select>
+
+                <input
+                  ref={offsetSliderRef}
+                  type="range"
+                  id="offsetSlider"
+                  min="-2000"
+                  max="2000"
+                  step="10"
+                  value={offsetDelta}
+                  aria-label="Offset in milliseconds"
+                  onChange={(e) => {
+                    setTuning(true);
+                    setOffsetDelta(Number(e.target.value));
+                  }}
+                  onMouseUp={async () => {
+                    if (!tuning) return;
+                    await onSaveOffset(offsetAngleId, offsetBaseMs + offsetDelta);
+                    setTuning(false);
+                  }}
+                  onTouchEnd={async () => {
+                    if (!tuning) return;
+                    await onSaveOffset(offsetAngleId, offsetBaseMs + offsetDelta);
+                    setTuning(false);
+                  }}
+                  onKeyUp={async () => {
+                    if (!tuning) return;
+                    await onSaveOffset(offsetAngleId, offsetBaseMs + offsetDelta);
+                    setTuning(false);
+                  }}
+                  className="w-full cursor-pointer"
+                />
+
+                <div className="flex items-center justify-between">
+                  <span id="offsetValue" className="font-mono text-xs text-slate-200">
+                    {Math.round(offsetBaseMs + offsetDelta)} ms
+                  </span>
+                  <MagneticButton
+                    id="btnResetOffset"
+                    reducedMotion={reducedMotion}
+                    onClick={async () => {
+                      setOffsetBaseMs(0);
+                      setOffsetDelta(0);
+                      await onSaveOffset(offsetAngleId, 0);
+                    }}
+                    className="!px-2.5 !py-1 !text-xs"
+                  >
+                    <RotateCcw className="w-3 h-3" />
+                    <span>Reset</span>
+                  </MagneticButton>
+                </div>
+              </div>
+            </>
+          )}
         </aside>
       </div>
 
@@ -906,7 +952,7 @@ export default function ReplayStudio({
                     {u.id === socket?.id ? ' — you' : ''}
                   </span>
                   <div className="flex items-center gap-2 shrink-0">
-                    <span className="watching font-mono text-xs text-slate-400">
+                    <span className="watching font-mono text-xs text-slate-300">
                       {watching ? watching.name : ''}
                     </span>
                     {isHost && u.id !== socket?.id && (
