@@ -38,16 +38,22 @@ const DEFAULT_ORIGINS = [
   'http://localhost:3002',
   'http://127.0.0.1:3002',
   'http://localhost:5173',
+  ...(process.env.RENDER_EXTERNAL_URL ? [process.env.RENDER_EXTERNAL_URL] : []),
 ];
-const ALLOWED_ORIGINS = new Set(
-  process.env.ALLOWED_ORIGINS
+const ALLOWED_ORIGINS = new Set([
+  ...(process.env.ALLOWED_ORIGINS
     ? process.env.ALLOWED_ORIGINS.split(',').map((s) => s.trim()).filter(Boolean)
-    : DEFAULT_ORIGINS
-);
+    : DEFAULT_ORIGINS),
+  ...(process.env.RENDER_EXTERNAL_URL ? [process.env.RENDER_EXTERNAL_URL] : []),
+]);
 
-const UPLOAD_DIR = path.join(__dirname, 'uploads');
+const UPLOAD_DIR = process.env.UPLOAD_DIR
+  ? path.resolve(process.env.UPLOAD_DIR)
+  : path.join(__dirname, 'uploads');
 const DEMO_DIR = path.join(__dirname, 'client', 'public', 'demo');
-const DATA_DIR = path.join(__dirname, 'data');
+const DATA_DIR = process.env.DATA_DIR
+  ? path.resolve(process.env.DATA_DIR)
+  : path.join(__dirname, 'data');
 const CLIENT_DIST = path.join(__dirname, 'dist');
 const ROOMS_FILE = path.join(DATA_DIR, 'rooms.json');
 const USERS_FILE = path.join(DATA_DIR, 'users.json');
@@ -407,6 +413,10 @@ const uploadLimiter = rateLimit({
   max: 60,
   standardHeaders: true,
   legacyHeaders: false,
+});
+
+app.get('/api/health', (req, res) => {
+  res.json({ ok: true, uptime: Math.round(process.uptime()) });
 });
 
 app.use('/api', apiLimiter);

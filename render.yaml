@@ -1,0 +1,29 @@
+services:
+  - type: web
+    name: angleroom
+    runtime: node
+    plan: starter
+    buildCommand: npm install && npm run build
+    startCommand: npm start
+    healthCheckPath: /api/health
+    disk:
+      name: angleroom-storage
+      mountPath: /var/data
+      sizeGB: 5
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: ENFORCE_HTTPS
+        value: "true"
+      - key: DATA_DIR
+        value: /var/data/data
+      - key: UPLOAD_DIR
+        value: /var/data/uploads
+      - key: SESSION_SECRET
+        generateValue: true
+      - key: ROOM_RETENTION_HOURS
+        value: "24"
+      - key: ADMIN_EMAIL
+        value: admin@angleroom.local
+      - key: ALLOWED_ORIGINS
+        sync: false
